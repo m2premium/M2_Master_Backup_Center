@@ -1,0 +1,40 @@
+{
+  "name": "@m2-master/universal-child-tracking-connector",
+  "version": "1.0.0",
+  "description": "M2 Universal Child Tracking Connector (M2-UCTC) — Reusable, framework-independent client integration SDK for authorized M2 Child Apps connecting to M2 Master Father Tracking Authority.",
+  "type": "module",
+  "main": "./index.ts",
+  "types": "./index.ts",
+  "exports": {
+    ".": "./index.ts",
+    "./react": "./react/index.ts",
+    "./components": "./components/index.ts"
+  },
+  "keywords": [
+    "m2-master",
+    "m2-uctc",
+    "child-tracking",
+    "tracking-connector",
+    "typescript-sdk"
+  ],
+  "license": "PROPRIETARY-M2-ECOSYSTEM",
+  "peerDependencies": {
+    "react": ">=18.0.0"
+  },
+  "peerDependenciesMeta": {
+    "react": {
+      "optional": true
+    }
+  },
+  "m2Contract": {
+    "packageId": "m2-uctc",
+    "connectorId": "m2UniversalChildTrackingConnector",
+    "canonicalContractVersion": "4.0.0-M2FT",
+    "compatibleApiVersions": [
+      "4.0.0-M2FT",
+      "2.0.0-M2FT",
+      "4.0.0",
+      "2.0.0"
+    ]
+  }
+}

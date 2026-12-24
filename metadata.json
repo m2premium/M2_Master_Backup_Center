@@ -1,0 +1,6 @@
+{
+  "name": "M2 Master Ecosystem",
+  "description": "M2 Master Ecosystem — Parent Control Platform for registering, monitoring, governing, and coordinating independent M2 applications, with M2 Alpha orchestration, Child Tracker, Child Control Panel, Global Communication, Update Center, and Backup Center.",
+  "requestFramePermissions": ["geolocation", "camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

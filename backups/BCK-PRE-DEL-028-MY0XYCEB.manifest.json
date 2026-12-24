@@ -1,0 +1,40 @@
+{
+  "backupId": "BCK-PRE-DEL-028-MY0XYCEB",
+  "cmdId": "M2-PARENT-ARCHITECTURE-028",
+  "backupType": "PRE_DELETION_FULL_RECOVERY_SNAPSHOT",
+  "createdAt": "2026-12-24T02:27:19.445Z",
+  "recoveryLocation": "/app/applet/backups/BCK-PRE-DEL-028-MY0XYCEB.zip",
+  "totalFiles": 733,
+  "totalUncompressedBytes": 28771932,
+  "deletedTargetModules": [
+    "M2-BROWSER",
+    "M2-HEALTH-CHECK",
+    "MOD-M2-MEDIA",
+    "MOD-M2-CYBER",
+    "MOD-M2-TRADING",
+    "MODULE-001",
+    "MODULE-004",
+    "MODULE-008",
+    "M2-DEVICE-REPAIR",
+    "MOD-M2-NOTE",
+    "MOD-M2-ACADEMY"
+  ],
+  "retainedModules": [
+    "MODULE-002",
+    "MODULE-007",
+    "MODULE-011",
+    "MODULE-012",
+    "MOD-M2-ALPHA",
+    "NAV-004",
+    "MOD-005-DB",
+    "MODULE-005",
+    "MOD-013-BACKUP",
+    "MODULE-003",
+    "MOD-M2-SOCIAL-MEDIA",
+    "MOD-M2-CCP",
+    "MOD-AI-CONSOLE"
+  ],
+  "note": "Raw keyfiles (*.key) intentionally excluded for security.",
+  "archiveBytes": 13602102,
+  "archiveSha256": "d70c2a9342e3038db89b4ed412ffca16941c553720a9278356f44666d2604815"
+}

@@ -1,0 +1,28 @@
+{
+  "backupId": "BCK-PRE-DEL-030-DAA8E50C",
+  "commandId": "M2-REMOVE-MASTER-CONSOLE-030",
+  "createdAt": "2026-12-24T03:00:10.774Z",
+  "archivePath": "backups/BCK-PRE-DEL-030-DAA8E50C.zip",
+  "sizeBytes": 234371,
+  "entryCount": 20,
+  "sha256": "7fa82a7c7fe197c492b4de04751a80e0a68dbe4b05b3a1b637fc0485c63b5944",
+  "preservedCmd028BackupId": "BCK-PRE-DEL-028-MY0XYCEB",
+  "preservedCmd028Exists": true,
+  "filesIncluded": [
+    "src/components/console/M2MasterConsoleView.tsx",
+    "src/components/LauncherConsoleView.tsx",
+    "src/components/EnterpriseLauncherConsoleView.tsx",
+    "src/tests/m2MasterConsoleAndFloatingNavButton.test.ts",
+    "src/services/m2AuthoritativeModuleRegistryService.ts",
+    "src/data/authoritativeModuleMetadata.ts",
+    "src/services/m2PeerModuleBridgeService.ts",
+    "src/utils/m2PackageRegistryResolver.ts",
+    "src/components/HeaderNavbar.tsx",
+    "src/components/EnterpriseAccordionNav.tsx",
+    "src/App.tsx",
+    "server.ts",
+    "package.json"
+  ],
+  "verified": true,
+  "fileEntryCount": 13
+}

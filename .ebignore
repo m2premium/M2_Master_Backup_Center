@@ -1,0 +1,21 @@
+# Elastic Beanstalk Deployment Exclusions
+# Prevents local runtime vault keys, encrypted local caches, env files, and build artifacts from packaging.
+
+node_modules/
+dist/
+build/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# M2 Master Runtime Vault & Checkpoint Exclusions (Zero Secret Packaging Guarantee)
+.m2_vault/
+.m2_runtime_vault/
+.m2_backup_checkpoint/
+data/m2-vault/
+*.key
+*.aes256gcm.bin
+*.aes256gcm.json
+.aistudio/

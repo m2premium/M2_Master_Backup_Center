@@ -1,0 +1,55 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" fill="none">
+  <defs>
+    <radialGradient id="bgGrad" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#1f1506" />
+      <stop offset="55%" stop-color="#0d0904" />
+      <stop offset="100%" stop-color="#070503" />
+    </radialGradient>
+    <linearGradient id="goldGrad" x1="80" y1="60" x2="432" y2="452" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fde68a" />
+      <stop offset="50%" stop-color="#f59e0b" />
+      <stop offset="100%" stop-color="#d97706" />
+    </linearGradient>
+    <linearGradient id="coreGrad" x1="160" y1="160" x2="352" y2="352" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fbbf24" />
+      <stop offset="100%" stop-color="#b45309" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bgGrad)" />
+  <polygon
+    points="256,56 429,156 429,356 256,456 83,356 83,156"
+    stroke="url(#goldGrad)"
+    stroke-width="14"
+    stroke-linejoin="round"
+    fill="rgba(245,158,11,0.06)"
+  />
+  <polygon
+    points="256,96 394,176 394,336 256,416 118,336 118,176"
+    stroke="#fbbf24"
+    stroke-opacity="0.38"
+    stroke-width="5"
+    stroke-linejoin="round"
+  />
+  <rect
+    x="156"
+    y="156"
+    width="200"
+    height="200"
+    rx="44"
+    fill="#120c05"
+    stroke="url(#coreGrad)"
+    stroke-width="12"
+  />
+  <text
+    x="256"
+    y="286"
+    text-anchor="middle"
+    font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif"
+    font-weight="900"
+    font-size="112"
+    letter-spacing="-4"
+    fill="#fde68a"
+  >
+    M2
+  </text>
+</svg>

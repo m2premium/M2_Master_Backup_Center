@@ -1,0 +1,17 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+
+# M2 Master Secure Vault Exclusions (Zero Token Leakage Guarantee)
+.m2_vault/
+.m2_runtime_vault/
+data/m2-vault/
+*.key
+*.aes256gcm.bin
+*.aes256gcm.json
+

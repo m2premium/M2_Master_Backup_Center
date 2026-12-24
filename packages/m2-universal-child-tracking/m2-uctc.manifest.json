@@ -1,0 +1,51 @@
+{
+  "packageId": "m2-uctc",
+  "packageName": "@m2-master/universal-child-tracking-connector",
+  "displayName": "M2 Universal Child Tracking Connector",
+  "connectorId": "m2UniversalChildTrackingConnector",
+  "wireConnectorId": "m2ChildTrackingConnector",
+  "version": "1.0.0",
+  "canonicalContractVersion": "4.0.0-M2FT",
+  "compatibleApiVersions": [
+    "4.0.0-M2FT",
+    "2.0.0-M2FT",
+    "4.0.0",
+    "2.0.0"
+  ],
+  "authority": "M2 Master Father Tracking Authority",
+  "isAuthority": false,
+  "preventDuplicateInstallation": true,
+  "preventDuplicateAuthorityRegistration": true,
+  "installDetectionStoragePrefix": "m2_uctc_install_",
+  "supportedChildApps": [
+    "M2 Schools",
+    "M2 Hotels",
+    "M2 Intelligence AI",
+    "M2 Wallet",
+    "M2 Browser",
+    "Future M2 Child Applications"
+  ],
+  "installationSteps": [
+    "STEP 1: Import M2 Universal Child Tracking Connector.",
+    "STEP 2: Initialize connector (initializeM2Tracking).",
+    "STEP 3: Enter or import M2 Master Tracking API configuration (Option A URL or Option B JSON).",
+    "STEP 4: Register Child App (registerChildApp).",
+    "STEP 5: Validate API connection (validateM2Connection / connectToM2Master).",
+    "STEP 6: Complete applicable guardian authorization and OS location consent (requestTrackingPermission).",
+    "STEP 7: Enable authorized tracking when required (startAuthorizedTracking)."
+  ],
+  "requiredPublicApi": [
+    "initializeM2Tracking",
+    "importM2TrackingConfiguration",
+    "registerChildApp",
+    "validateM2Connection",
+    "connectToM2Master",
+    "disconnectFromM2Master",
+    "getM2ConnectionStatus",
+    "requestTrackingPermission",
+    "startAuthorizedTracking",
+    "stopTracking",
+    "synchronizeTrackingData",
+    "revokeM2Authorization"
+  ]
+}
