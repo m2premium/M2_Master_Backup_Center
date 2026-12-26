@@ -88,6 +88,9 @@ export interface AuthSharedFormProps {
   biometricSupported?: boolean;
   biometricUnavailableReason?: string | null;
 
+  // Full-app refresh control (shows loading page then reloads app)
+  onRefreshApp?: () => void;
+
   // Theme Controls
   currentThemeId: AuthThemeId;
   onOpenThemeSelector?: () => void;

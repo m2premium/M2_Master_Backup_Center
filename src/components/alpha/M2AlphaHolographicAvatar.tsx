@@ -14,17 +14,14 @@
 
 import React, { useEffect, useState, useMemo, useRef } from 'react';
 
-// Full-body female android avatar assets (head to feet on luminous circular holographic platform)
-import fullbodyIdleAsset from '../../assets/images/alpha_fullbody_idle_1792841737252.jpg';
-import fullbodySpeakingAsset from '../../assets/images/alpha_fullbody_speaking_1792841740441.jpg';
-import fullbodyListeningAsset from '../../assets/images/alpha_fullbody_listening_1792841740399.jpg';
-import fullbodyThinkingAsset from '../../assets/images/alpha_fullbody_thinking_1792841740491.jpg';
+// Unified M2 Master Ecosystem Solutions executive avatar asset (matches loading & login screens)
+import splashPortraitAvatar from '../../assets/images/m2_splash_bg_portrait_1798313108538.jpg';
 
 const AVATAR_ASSETS = {
-  idle: fullbodyIdleAsset,
-  speaking: fullbodySpeakingAsset,
-  listening: fullbodyListeningAsset,
-  thinking: fullbodyThinkingAsset,
+  idle: splashPortraitAvatar,
+  speaking: splashPortraitAvatar,
+  listening: splashPortraitAvatar,
+  thinking: splashPortraitAvatar,
 };
 
 export type AlphaAvatarMode =
@@ -387,30 +384,21 @@ export const M2AlphaHolographicAvatar: React.FC<M2AlphaAvatarProps> = ({
           {/* STACKED FULL-BODY STATE ASSETS (ZERO LATENCY CROSS-FADE)     */}
           {/* ─────────────────────────────────────────────────────────── */}
           <div className={`w-full h-full ${autoFit ? (showPlatform ? 'min-h-[280px] sm:min-h-[360px]' : 'min-h-[240px]') : ''} relative overflow-hidden flex items-center justify-center`}>
-            {(Object.entries(AVATAR_ASSETS) as [keyof typeof AVATAR_ASSETS, string][]).map(([key, src]) => {
-              const isActive = currentStateKey === key;
-              return (
-                <img
-                  key={key}
-                  src={src}
-                  alt={`M2-Alpha AI Full-Body Android Avatar - ${key}`}
-                  loading="eager"
-                  decoding="async"
-                  referrerPolicy="no-referrer"
-                  className={`absolute inset-0 w-full h-full object-contain object-bottom select-none pointer-events-none filter contrast-[1.08] brightness-110 drop-shadow-[0_0_20px_rgba(0,212,255,0.45)] transition-opacity duration-300 ease-out will-change-[opacity] ${
-                    isActive ? 'opacity-100 z-10' : 'opacity-0 z-0'
-                  } ${isSpeaking && isActive ? 'scale-[1.01] transition-transform duration-200' : 'scale-100'}`}
-                />
-              );
-            })}
+            <img
+              src={AVATAR_ASSETS[currentStateKey]}
+              alt={`M2-Alpha AI Avatar - ${currentStateKey}`}
+              loading="eager"
+              decoding="async"
+              referrerPolicy="no-referrer"
+              className={`w-full h-full object-cover object-[58%_16%] select-none pointer-events-none filter contrast-[1.04] brightness-[1.04] transition-transform duration-300 ease-out will-change-transform ${
+                isSpeaking ? 'scale-[1.02]' : 'scale-100'
+              }`}
+              draggable={false}
+            />
           </div>
 
-          {/* Natural Eye Blink Overlay */}
-          {blink && !isPasswordPrivate && (
-            <div
-              className="absolute inset-x-0 top-[17%] h-3.5 bg-gradient-to-b from-slate-900/90 via-cyan-950/90 to-slate-900/90 backdrop-blur-xs pointer-events-none z-20 origin-center transition-all duration-75"
-            />
-          )}
+          {/* Keep portrait eyes clear without artificial blink bar overlay */}
+          {false && blink && !isPasswordPrivate && <div />}
 
           {/* Password Privacy Shield Effect (Discreet semi-opaque visor beam when password is typed hidden) */}
           {isPasswordPrivate && (

@@ -2,17 +2,14 @@ import React, { useState, useEffect, useMemo } from 'react';
 import { BrainCircuit, Box, Check } from 'lucide-react';
 import { AlphaCoreThemeTokens } from './authDesignTokens';
 
-// Permanent M2 AI Master female android avatar assets (never replaced!)
-import fullbodyIdleAsset from '../../../assets/images/alpha_fullbody_idle_1792841737252.jpg';
-import fullbodyListeningAsset from '../../../assets/images/alpha_fullbody_listening_1792841740399.jpg';
-import fullbodySpeakingAsset from '../../../assets/images/alpha_fullbody_speaking_1792841740441.jpg';
-import fullbodyThinkingAsset from '../../../assets/images/alpha_fullbody_thinking_1792841740491.jpg';
+// Shared M2 Master Ecosystem Solutions executive avatar asset (matches loading screen)
+import splashPortraitAvatar from '../../../assets/images/m2_splash_bg_portrait_1798313108538.jpg';
 
 const ALPHA_AVATAR_MAP = {
-  idle: fullbodyIdleAsset,
-  listening: fullbodyListeningAsset,
-  thinking: fullbodyThinkingAsset,
-  speaking: fullbodySpeakingAsset,
+  idle: splashPortraitAvatar,
+  listening: splashPortraitAvatar,
+  thinking: splashPortraitAvatar,
+  speaking: splashPortraitAvatar,
 };
 
 interface M2AIAvatarDisplayProps {
@@ -205,21 +202,18 @@ export const M2AIAvatarDisplay: React.FC<M2AIAvatarDisplayProps> = ({
           </div>
         ) : (
           <div
-            className="relative w-full h-full overflow-hidden rounded-t-full [mask-image:radial-gradient(ellipse_68%_92%_at_50%_48%,#000_58%,rgba(0,0,0,0.65)_74%,transparent_98%)] [-webkit-mask-image:radial-gradient(ellipse_68%_92%_at_50%_48%,#000_58%,rgba(0,0,0,0.65)_74%,transparent_98%)]"
+            className="relative w-full h-full overflow-hidden rounded-t-3xl [mask-image:radial-gradient(ellipse_78%_92%_at_50%_46%,#000_64%,rgba(0,0,0,0.7)_80%,transparent_100%)] [-webkit-mask-image:radial-gradient(ellipse_78%_92%_at_50%_46%,#000_64%,rgba(0,0,0,0.7)_80%,transparent_100%)]"
           >
-            {(Object.keys(ALPHA_AVATAR_MAP) as Array<keyof typeof ALPHA_AVATAR_MAP>).map((key) => (
-              <img
-                key={key}
-                src={ALPHA_AVATAR_MAP[key]}
-                alt={key === 'idle' ? 'M2 AI Master Alpha Core Avatar' : ''}
-                aria-hidden={key !== activePose}
-                onError={() => setImageFailed(true)}
-                className={`absolute inset-0 w-full h-full object-cover object-top transition-opacity duration-300 ${
-                  key === activePose ? 'opacity-100' : 'opacity-0'
-                }`}
-                draggable={false}
-              />
-            ))}
+            <img
+              src={splashPortraitAvatar}
+              alt="M2 Master Ecosystem Solutions Alpha Avatar"
+              onError={() => setImageFailed(true)}
+              className="absolute inset-0 w-full h-full object-cover object-[58%_16%] transition-transform duration-300"
+              style={{
+                transform: isSpeaking ? 'scale(1.02)' : 'scale(1)',
+              }}
+              draggable={false}
+            />
 
             {/* Subtle horizontal holographic scan shimmer */}
             <div

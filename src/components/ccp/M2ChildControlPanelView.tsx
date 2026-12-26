@@ -16,7 +16,6 @@ import {
   KeyRound,
   LayoutDashboard,
   Layers,
-  Lock,
   Menu,
   Pause,
   Play,
@@ -29,7 +28,6 @@ import {
   ShieldCheck,
   Sliders,
   Terminal,
-  Unlock,
   Upload,
   Users,
   Webhook,
@@ -39,6 +37,7 @@ import {
 } from 'lucide-react';
 import { M2ModuleSkinWrapper } from '../common/M2ModuleSkinWrapper';
 import { m2AuthoritativeModuleRegistryService } from '../../services/m2AuthoritativeModuleRegistryService';
+import { m2AuthService } from '../../services/m2AuthService';
 import { M2ChildAppDetailDashboard } from './M2ChildAppDetailDashboard';
 import { M2CcpOperationsPanels } from './M2CcpOperationsPanels';
 import {
@@ -108,26 +107,30 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
     m2AuthoritativeModuleRegistryService.getModuleById('MOD-M2-CCP')
   );
 
-  // Tokens held strictly in memory
-  const [ownerTokens, setOwnerTokens] = useState<OwnerVaultTokens | null>(null);
-  const ownerTokensRef = useRef<OwnerVaultTokens | null>(null);
+  // Reuse the already-authenticated platform login session (normal module access — no extra lock screen)
+  const initialTokens = useMemo<OwnerVaultTokens | null>(() => {
+    const activeSession = m2AuthService.getCurrentSession();
+    if (activeSession?.token) {
+      return {
+        sessionToken: activeSession.token,
+        csrfToken: activeSession.csrfToken || '',
+      };
+    }
+    return null;
+  }, []);
+
+  const [ownerTokens, setOwnerTokens] = useState<OwnerVaultTokens | null>(initialTokens);
+  const ownerTokensRef = useRef<OwnerVaultTokens | null>(initialTokens);
   const updateOwnerTokens = useCallback((next: OwnerVaultTokens | null) => {
     ownerTokensRef.current = next;
     setOwnerTokens(next);
   }, []);
 
-  const [requiresUnlock, setRequiresUnlock] = useState<boolean>(true);
-  const [bootstrapRotationAdvised, setBootstrapRotationAdvised] = useState<boolean>(false);
   const [showChangePasswordDrawer, setShowChangePasswordDrawer] = useState<boolean>(false);
 
   // Navigation & mobile drawer state (step-by-step Back + preserved section)
   const [activeNav, setActiveNav] = useM2NestedSubTab<CcpNavSectionId>('ccp-main', 'overview');
   const [mobileNavOpen, setMobileNavOpen] = useState<boolean>(false);
-
-  // Unlock form state
-  const [unlockPassword, setUnlockPassword] = useState<string>('');
-  const [unlockError, setUnlockError] = useState<string | null>(null);
-  const [unlockBusy, setUnlockBusy] = useState<boolean>(false);
 
   // Password change state
   const [currentPasswordInput, setCurrentPasswordInput] = useState<string>('');
@@ -264,10 +267,13 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
   const buildAuthHeaders = useCallback(
     (tokensOverride?: OwnerVaultTokens | null, includeJson = false): Record<string, string> => {
       const activeTokens = tokensOverride !== undefined ? tokensOverride : ownerTokensRef.current;
+      const activeSession = m2AuthService.getCurrentSession();
       const headers: Record<string, string> = {};
       if (includeJson) headers['Content-Type'] = 'application/json';
-      if (activeTokens?.sessionToken) headers['x-m2-vault-session'] = activeTokens.sessionToken;
-      if (activeTokens?.csrfToken) headers['x-m2-csrf-token'] = activeTokens.csrfToken;
+      const sessionToken = activeTokens?.sessionToken || activeSession?.token;
+      const csrfToken = activeTokens?.csrfToken || activeSession?.csrfToken;
+      if (sessionToken) headers['x-m2-vault-session'] = sessionToken;
+      if (csrfToken) headers['x-m2-csrf-token'] = csrfToken;
       return headers;
     },
     []
@@ -289,8 +295,9 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
         const overviewJson = await overviewRes.json().catch(() => null);
 
         if (childrenRes.status === 401 || childrenJson?.requiresUnlock) {
-          updateOwnerTokens(null);
-          setRequiresUnlock(true);
+          setLoadError(
+            childrenJson?.error || 'Control Panel session unavailable. Please refresh or sign in again.'
+          );
           setChildren([]);
           return;
         }
@@ -308,7 +315,6 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
           return;
         }
 
-        setRequiresUnlock(false);
         const rawList = Array.isArray(childrenJson.apps)
           ? childrenJson.apps
           : Array.isArray(childrenJson.children)
@@ -321,7 +327,7 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
         setLoading(false);
       }
     },
-    [buildAuthHeaders, updateOwnerTokens]
+    [buildAuthHeaders]
   );
 
   const loadSessions = useCallback(async () => {
@@ -342,93 +348,52 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
   }, [buildAuthHeaders]);
 
   useEffect(() => {
-    if (!requiresUnlock && activeNav === 'settings') {
+    if (activeNav === 'settings') {
       loadSessions();
     }
-  }, [requiresUnlock, activeNav, loadSessions]);
+  }, [activeNav, loadSessions]);
 
-  // Hydrate existing session cleanly on mount without wiping an active in-memory unlock
+  // Load Control Panel immediately on mount using the active login session (no extra unlock wall)
   useEffect(() => {
     if (isRegistryDisabled) return;
     let cancelled = false;
 
-    const checkSession = async () => {
+    const hydrateAndLoad = async () => {
       try {
         const res = await fetch('/api/repository/github/owner/session', {
           credentials: 'include',
           headers: buildAuthHeaders(ownerTokensRef.current, false),
         });
-        const data = await res.json();
+        const data = await res.json().catch(() => null);
         if (cancelled) return;
 
-        if (ownerTokensRef.current?.sessionToken && (!res.ok || !data?.isUnlocked)) {
-          return;
-        }
-
         if (res.ok && data?.success && data?.isUnlocked && data?.csrfToken) {
+          const activeSession = m2AuthService.getCurrentSession();
           const restoredTokens: OwnerVaultTokens = {
             ...(ownerTokensRef.current?.sessionToken
               ? { sessionToken: ownerTokensRef.current.sessionToken }
+              : activeSession?.token
+              ? { sessionToken: activeSession.token }
               : {}),
             csrfToken: data.csrfToken,
           };
           updateOwnerTokens(restoredTokens);
-          setRequiresUnlock(false);
-          setBootstrapRotationAdvised(Boolean(data.mustChangePassword));
           await loadChildren(restoredTokens);
-        } else if (!ownerTokensRef.current?.sessionToken) {
-          updateOwnerTokens(null);
-          setRequiresUnlock(true);
-          setBootstrapRotationAdvised(false);
+          return;
         }
       } catch {
-        if (!cancelled && !ownerTokensRef.current?.sessionToken) {
-          setRequiresUnlock(true);
-          setBootstrapRotationAdvised(false);
-        }
+        // Proceed with direct load using active session tokens
+      }
+      if (!cancelled) {
+        await loadChildren(ownerTokensRef.current);
       }
     };
 
-    checkSession();
+    hydrateAndLoad();
     return () => {
       cancelled = true;
     };
   }, [isRegistryDisabled, buildAuthHeaders, loadChildren, updateOwnerTokens]);
-
-  const handleUnlockSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setUnlockError(null);
-    setUnlockBusy(true);
-    try {
-      const res = await fetch('/api/repository/github/owner/unlock', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: unlockPassword }),
-      });
-      const data = await res.json();
-      if (!res.ok || !data?.success || !data?.csrfToken) {
-        setUnlockError(data?.error || 'Super Admin authentication failed.');
-        return;
-      }
-
-      const nextTokens: OwnerVaultTokens = {
-        sessionToken: data.sessionToken,
-        csrfToken: data.csrfToken,
-      };
-      updateOwnerTokens(nextTokens);
-      setUnlockPassword('');
-      setRequiresUnlock(false);
-      setBootstrapRotationAdvised(Boolean(data.mustChangePassword));
-      setShowChangePasswordDrawer(false);
-      setSelectedApp(null);
-      await loadChildren(nextTokens);
-    } catch {
-      setUnlockError('Network error during Super Admin unlock.');
-    } finally {
-      setUnlockBusy(false);
-    }
-  };
 
   const handleChangePasswordSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -462,8 +427,7 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
       });
       const data = await res.json();
       if (res.status === 401 && data?.requiresUnlock) {
-        updateOwnerTokens(null);
-        setRequiresUnlock(true);
+        setChangePwError('Session expired. Please sign in again to update password.');
         setShowChangePasswordDrawer(false);
         return;
       }
@@ -480,7 +444,6 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
       setCurrentPasswordInput('');
       setNewPasswordInput('');
       setConfirmPasswordInput('');
-      setBootstrapRotationAdvised(false);
       setShowChangePasswordDrawer(false);
       setChangePwNotice('Super Admin Vault password updated cleanly.');
       await loadChildren(rotatedTokens);
@@ -491,34 +454,10 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
     }
   };
 
-  const handleLockVault = async () => {
-    try {
-      await fetch('/api/repository/github/owner/lock', {
-        method: 'POST',
-        credentials: 'include',
-        headers: buildAuthHeaders(ownerTokensRef.current, false),
-      });
-    } catch {
-      // Clear local session state regardless of network hiccup
-    }
-    updateOwnerTokens(null);
-    setSelectedApp(null);
-    setChildren([]);
-    setOverviewData(null);
-    setBootstrapRotationAdvised(false);
-    setShowChangePasswordDrawer(false);
-    setChangePwNotice(null);
-    setRequiresUnlock(true);
-    setUnlockPassword('');
-    setCurrentPasswordInput('');
-    setNewPasswordInput('');
-    setConfirmPasswordInput('');
-  };
-
   const handleRequireUnlock = useCallback(() => {
-    updateOwnerTokens(null);
-    setRequiresUnlock(true);
-  }, [updateOwnerTokens]);
+    setLoadError('Active session could not be verified. Please refresh or sign in again.');
+    loadChildren();
+  }, [loadChildren]);
 
   const handleRequirePasswordChange = useCallback(() => {
     setActiveNav('settings');
@@ -526,15 +465,11 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
   }, []);
 
   const handleModuleBackup = async () => {
-    if (!ownerTokens) {
-      setRequiresUnlock(true);
-      return;
-    }
     try {
       const res = await fetch('/api/m2-ccp/module/backup', {
         method: 'POST',
         credentials: 'include',
-        headers: buildAuthHeaders(ownerTokens, true),
+        headers: buildAuthHeaders(ownerTokensRef.current, true),
         body: JSON.stringify({}),
       });
       const data = await res.json();
@@ -550,15 +485,11 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
   };
 
   const handleToggleServerModule = async (enabled: boolean) => {
-    if (!ownerTokens) {
-      setRequiresUnlock(true);
-      return;
-    }
     try {
       const res = await fetch('/api/m2-ccp/module/toggle', {
         method: 'POST',
         credentials: 'include',
-        headers: buildAuthHeaders(ownerTokens, true),
+        headers: buildAuthHeaders(ownerTokensRef.current, true),
         body: JSON.stringify({ enabled }),
       });
       const data = await res.json();
@@ -577,10 +508,6 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
   };
 
   const handleSyncWorkspace = async () => {
-    if (!ownerTokensRef.current) {
-      setRequiresUnlock(true);
-      return;
-    }
     setSyncingWorkspace(true);
     setSyncNotice(null);
     try {
@@ -592,8 +519,10 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
       });
       const data = await res.json();
       if (res.status === 401 || data?.requiresUnlock) {
-        updateOwnerTokens(null);
-        setRequiresUnlock(true);
+        setSyncNotice({
+          ok: false,
+          text: data?.error || 'Session unavailable. Please refresh or sign in again.',
+        });
         return;
       }
       if (!res.ok || !data?.success) {
@@ -931,59 +860,6 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
               )}
             </div>
           </div>
-        ) : requiresUnlock ? (
-          <div className="max-w-md mx-auto p-4 sm:p-6 mt-8 sm:mt-10">
-            <form
-              onSubmit={handleUnlockSubmit}
-              data-testid="ccp-unlock-form"
-              className="rounded-xl border border-amber-500/35 bg-[#110c06] p-6 space-y-4 shadow-2xl"
-            >
-              <div className="flex items-center gap-3 border-b border-amber-500/20 pb-3">
-                <div className="p-2.5 rounded-lg bg-amber-500/15 border border-amber-500/35">
-                  <Lock className="w-5 h-5 text-amber-400" />
-                </div>
-                <div>
-                  <h2 className="text-sm font-bold text-amber-50">
-                    M2 Child Control Panel (CCP)
-                  </h2>
-                  <p className="text-[11px] font-mono text-amber-200/70">
-                    Super Admin authentication required
-                  </p>
-                </div>
-              </div>
-
-              {unlockError && (
-                <p
-                  role="alert"
-                  className="text-xs font-mono text-rose-300 border border-rose-500/40 bg-rose-950/30 rounded-lg px-3 py-2"
-                >
-                  {unlockError}
-                </p>
-              )}
-
-              <label className="block space-y-1.5 text-xs font-mono">
-                <span className="text-amber-300/80 block">Super Admin Vault Password</span>
-                <input
-                  type="password"
-                  value={unlockPassword}
-                  onChange={(e) => setUnlockPassword(e.target.value)}
-                  required
-                  autoComplete="current-password"
-                  placeholder="Enter Super Admin password"
-                  className="w-full rounded-lg border border-amber-500/35 bg-[#070503] px-3 py-2 text-amber-50 focus:outline-none focus:border-amber-400"
-                />
-              </label>
-
-              <button
-                type="submit"
-                disabled={unlockBusy}
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-[#070503] text-xs font-mono font-bold transition-colors cursor-pointer disabled:opacity-50"
-              >
-                <Unlock className="w-3.5 h-3.5" />
-                <span>{unlockBusy ? 'Verifying...' : 'Unlock Child Control Panel'}</span>
-              </button>
-            </form>
-          </div>
         ) : selectedApp ? (
           <M2ChildAppDetailDashboard
             appRegistrationId={selectedApp.appRegistrationId}
@@ -1074,14 +950,6 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
                   <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
                   <span>Refresh</span>
                 </button>
-                <button
-                  type="button"
-                  onClick={handleLockVault}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-amber-500/30 bg-[#110c06] hover:bg-[#1a1208] text-xs font-mono text-amber-200 cursor-pointer"
-                >
-                  <Lock className="w-3.5 h-3.5" />
-                  <span>Lock</span>
-                </button>
               </div>
             </header>
 
@@ -1102,25 +970,6 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
                   aria-label="Dismiss notice"
                 >
                   <X className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            )}
-
-            {bootstrapRotationAdvised && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-[#140e06] px-4 py-2.5 text-xs font-mono text-amber-200">
-                <span>
-                  Initial CCP Vault key active. Rotate your Super Admin password in CCP Settings when
-                  convenient.
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveNav('settings');
-                    setShowChangePasswordDrawer(true);
-                  }}
-                  className="px-3 py-1 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-100 hover:bg-amber-500/30 cursor-pointer shrink-0"
-                >
-                  Rotate Password
                 </button>
               </div>
             )}

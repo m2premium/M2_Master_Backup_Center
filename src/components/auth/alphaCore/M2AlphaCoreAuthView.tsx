@@ -1,5 +1,5 @@
 import React from 'react';
-import { AlertCircle, CheckCircle2 } from 'lucide-react';
+import { AlertCircle, CheckCircle2, RefreshCw } from 'lucide-react';
 import { AuthSharedFormProps } from '../../../types/authThemeTypes';
 import { AlphaCoreThemeTokens } from './authDesignTokens';
 import { M2AuthShell } from './M2AuthShell';
@@ -11,7 +11,6 @@ import { M2AuthTabs } from './M2AuthTabs';
 import { M2UsernameInput } from './M2UsernameInput';
 import { M2PasswordInput } from './M2PasswordInput';
 import { M2RememberMe } from './M2RememberMe';
-import { M2BiometricButton } from './M2BiometricButton';
 import { M2PrimarySignInButton } from './M2PrimarySignInButton';
 import { M2AuthStyleSwitcher } from './M2AuthStyleSwitcher';
 import { M2DigitalEarthVisual } from './M2DigitalEarthVisual';
@@ -56,13 +55,12 @@ export const M2AlphaCoreAuthView: React.FC<M2AlphaCoreAuthViewProps> = ({
   handleLoginSubmit,
   handleRegisterSubmit,
   handleResetSubmit,
-  handleBiometricAuth,
   isUsernameValid,
   isEmailValid,
   shouldReduceMotion,
   rememberMe = false,
   setRememberMe,
-  biometricSupported = false,
+  onRefreshApp,
   currentThemeId,
   onSelectTheme,
 }) => {
@@ -236,7 +234,7 @@ export const M2AlphaCoreAuthView: React.FC<M2AlphaCoreAuthViewProps> = ({
                   disabled={isSubmitting}
                 />
 
-                {/* Remember Me + Optional Honest Biometric Pass */}
+                {/* Remember Me + Compact Full-App Refresh Button */}
                 <div className="flex items-center justify-between gap-2 pt-0.5">
                   <M2RememberMe
                     tokens={tokens}
@@ -245,20 +243,31 @@ export const M2AlphaCoreAuthView: React.FC<M2AlphaCoreAuthViewProps> = ({
                     disabled={isSubmitting}
                   />
 
-                  {biometricSupported && (
-                    <>
-                      <span
-                        aria-hidden="true"
-                        className={`h-5 w-[1px] shrink-0 ${tokens.actionDividerClass}`}
-                      />
-                      <M2BiometricButton
-                        tokens={tokens}
-                        supported={biometricSupported}
-                        onClick={handleBiometricAuth}
-                        disabled={isSubmitting}
-                      />
-                    </>
-                  )}
+                  <span
+                    aria-hidden="true"
+                    className={`h-5 w-[1px] shrink-0 ${tokens.actionDividerClass}`}
+                  />
+                  <button
+                    type="button"
+                    data-testid="m2-auth-refresh-button"
+                    aria-label="Refresh App"
+                    title="Refresh entire app"
+                    disabled={isSubmitting}
+                    onClick={() => {
+                      if (onRefreshApp) {
+                        onRefreshApp();
+                      } else if (typeof window !== 'undefined') {
+                        window.location.reload();
+                      }
+                    }}
+                    className={`inline-flex items-center justify-center gap-1.5 px-3 sm:px-3.5 h-8 sm:h-9 rounded-full border text-xs font-semibold whitespace-nowrap transition-all duration-200 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-white/70 disabled:opacity-55 ${tokens.biometricButtonClass}`}
+                  >
+                    <RefreshCw
+                      className={`w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0 ${tokens.biometricIconClass}`}
+                      aria-hidden="true"
+                    />
+                    <span>Refresh</span>
+                  </button>
                 </div>
               </>
             )}

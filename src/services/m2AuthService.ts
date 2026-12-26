@@ -23,6 +23,7 @@ export interface M2AuthCredentials {
 
 export interface M2AuthSessionData {
   token: string;
+  csrfToken?: string;
   username: string;
   email: string;
   role: string;

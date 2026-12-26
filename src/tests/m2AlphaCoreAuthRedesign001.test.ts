@@ -37,12 +37,9 @@ function run(): void {
     }
   });
 
-  check('Permanent M2 AI female android avatar assets are reused and screenshot reference is NOT used', () => {
+  check('Unified M2 Master Ecosystem Solutions avatar portrait is reused on login UI', () => {
     const avatarSrc = read('src/components/auth/alphaCore/M2AIAvatarDisplay.tsx');
-    assert.match(avatarSrc, /alpha_fullbody_idle_1792841737252\.jpg/);
-    assert.match(avatarSrc, /alpha_fullbody_listening_1792841740399\.jpg/);
-    assert.match(avatarSrc, /alpha_fullbody_speaking_1792841740441\.jpg/);
-    assert.match(avatarSrc, /alpha_fullbody_thinking_1792841740491\.jpg/);
+    assert.match(avatarSrc, /m2_splash_bg_portrait_1798313108538\.jpg/);
     assert.doesNotMatch(avatarSrc, /file_00000000084c82108bb91690f089c46c/);
 
     const viewSrc = read('src/components/auth/alphaCore/M2AlphaCoreAuthView.tsx');
@@ -96,16 +93,16 @@ function run(): void {
     }
   });
 
-  check('Biometric Pass is strictly hidden when unsupported and never simulates login bypass', () => {
+  check('Biometric Pass removed from login UI and replaced with Refresh App button', () => {
     const bioBtn = read('src/components/auth/alphaCore/M2BiometricButton.tsx');
     assert.match(bioBtn, /if \(!supported\)\s*\{\s*return null;/);
 
     const view = read('src/components/auth/alphaCore/M2AlphaCoreAuthView.tsx');
-    assert.match(view, /biometricSupported\s*&&/);
+    assert.doesNotMatch(view, /<M2BiometricButton/);
+    assert.match(view, /data-testid="m2-auth-refresh-button"/);
 
     const gate = read('src/components/EnterprisePreBootAuthenticatorGate.tsx');
-    assert.match(gate, /isUserVerifyingPlatformAuthenticatorAvailable/);
-    assert.match(gate, /runPlatformBiometricVerification/);
+    assert.match(gate, /onRefreshApp/);
     assert.doesNotMatch(gate, /password:\s*'123456'/);
   });
 

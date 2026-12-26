@@ -34,7 +34,7 @@ import { M2AlphaState, AlphaInteractionState, AlphaContext } from '../../types/m
 import { useM2FloatingControl } from '../floating/useM2FloatingControl';
 import { M2AlphaHolographicAvatar } from './M2AlphaHolographicAvatar';
 import { m2ModuleSkinControllerService } from '../../services/m2ModuleSkinControllerService';
-import idleAsset from '../../assets/images/alpha_fullbody_idle_1792841737252.jpg';
+import idleAsset from '../../assets/images/m2_splash_bg_portrait_1798313108538.jpg';
 
 interface M2FloatingAlphaBarProps {
   activeTab?: string;
@@ -411,7 +411,7 @@ export const M2FloatingAlphaBar: React.FC<M2FloatingAlphaBarProps> = ({
                 src={idleAsset}
                 alt="Alpha"
                 referrerPolicy="no-referrer"
-                className="w-full h-full object-cover"
+                className="w-full h-full object-cover object-[60%_18%]"
               />
             </div>
             <span

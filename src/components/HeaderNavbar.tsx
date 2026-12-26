@@ -100,6 +100,7 @@ interface HeaderNavbarProps {
   lastAutoRefreshTime?: string;
   globalHoverStyle?: string;
   onLogout?: () => void;
+  onRefreshApp?: () => void;
   authenticatedUser?: string;
 }
 
@@ -169,6 +170,7 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
   lastAutoRefreshTime,
   globalHoverStyle = 'stretch',
   onLogout,
+  onRefreshApp,
   authenticatedUser = 'm2-master',
 }) => {
   const [showNotifications, setShowNotifications] = useState(false);
@@ -867,6 +869,50 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
               : 'bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border-cyan-400/45'
           }`}
         />
+
+        {/* 1d. Compact Full-App Refresh Button */}
+        <button
+          type="button"
+          id="header-refresh-app-btn"
+          data-testid="header-refresh-app-btn"
+          onClick={() => {
+            m2UiSoundService.playClick(true);
+            if (onRefreshApp) {
+              onRefreshApp();
+            } else if (typeof window !== 'undefined') {
+              window.location.reload();
+            }
+          }}
+          className={`h-8 w-8 sm:h-9 sm:w-9 rounded-xl text-xs font-medium transition-all flex items-center justify-center font-mono cursor-pointer shrink-0 ${
+            isCopperHeader
+              ? 'bg-[#1C0D0A] hover:bg-[#2A140F] text-orange-200 border border-orange-500/35'
+              : isAzureHeader
+              ? 'bg-[#061635] hover:bg-[#0B2452] text-sky-200 border border-sky-400/45'
+              : isVioletHeader
+              ? 'bg-[#1A0836] hover:bg-[#2A0E57] text-purple-200 border border-purple-400/45'
+              : isSolarHeader
+              ? 'bg-[#1B0C04] hover:bg-[#2D1506] text-orange-200 border border-orange-400/45'
+              : isGoldenHeader
+              ? 'bg-[#140e06] hover:bg-[#1f1508] text-amber-200 border border-amber-500/25'
+              : 'bg-slate-900 hover:bg-slate-800 text-cyan-200 border border-cyan-500/30'
+          }`}
+          title="Refresh App"
+          aria-label="Refresh entire app"
+        >
+          <RefreshCw
+            className={`w-4 h-4 sm:w-[18px] sm:h-[18px] shrink-0 ${
+              isCopperHeader || isSolarHeader
+                ? 'text-orange-300'
+                : isAzureHeader
+                ? 'text-sky-300'
+                : isVioletHeader
+                ? 'text-purple-300'
+                : isGoldenHeader
+                ? 'text-amber-300'
+                : 'text-cyan-300'
+            }`}
+          />
+        </button>
 
         {/* Fullscreen Control */}
         <button

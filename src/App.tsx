@@ -5,6 +5,11 @@ import { ScreenViewportFrame, ViewportMode } from './components/ScreenViewportFr
 import { EnterpriseAccordionNav } from './components/EnterpriseAccordionNav';
 import { EnterpriseStatusBar } from './components/EnterpriseStatusBar';
 import { EnterprisePreBootAuthenticatorGate } from './components/EnterprisePreBootAuthenticatorGate';
+import {
+  M2UniversalSplashScreen,
+  M2ExecutiveLoadingView,
+  M2_PARENT_SPLASH_PROFILE,
+} from './components/splash';
 import { m2AuthService, M2AuthSessionData } from './services/m2AuthService';
 import { m2ThemeExecutionService } from './services/m2ThemeExecutionService';
 import { m2UiSoundService } from './services/m2UiSoundService';
@@ -433,6 +438,8 @@ export default function App() {
   // Authoritative Pre-Boot Security & Authentication Gate State
   const [isAuthChecking, setIsAuthChecking] = useState<boolean>(true);
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => m2AuthService.validateStoredSession());
+  const [isSplashDismissed, setIsSplashDismissed] = useState<boolean>(false);
+  const [isRefreshingApp, setIsRefreshingApp] = useState<boolean>(false);
   const [currentAuthSession, setCurrentAuthSession] = useState<M2AuthSessionData | null>(() => m2AuthService.getCurrentSession());
   const [isBootstrapping, setIsBootstrapping] = useState<boolean>(false);
 
@@ -1056,12 +1063,25 @@ export default function App() {
     addNotification('success', `Welcome, ${session.username} (${session.role}). Global Dashboard refreshed & loaded.`, 'Authentication Verified');
   };
 
+  const handleEnterPortal = () => {
+    setIsAuthChecking(false);
+    setIsSplashDismissed(true);
+  };
+
   const handleLogout = () => {
     m2AuthService.logout();
+    setIsSplashDismissed(false);
     setIsAuthenticated(false);
     setCurrentAuthSession(null);
     setIsBootstrapping(false);
     addNotification('info', 'Session terminated. System locked in Zero-Trust Pre-Boot state.', 'System Locked');
+  };
+
+  const handleRefreshApp = () => {
+    setIsRefreshingApp(true);
+    window.setTimeout(() => {
+      window.location.reload();
+    }, 350);
   };
 
   // CMD-20 Safe Session Restoration & Optional Web3 Wallet State
@@ -3261,52 +3281,54 @@ export default function App() {
     setM2ControllerAudits((prev) => [audit, ...prev]);
   };
 
-  // 1. M2_FIRST_LAUNCH: Lightweight Authoritative Pre-Boot Startup & Session Verification Shell (Obsidian Gold Skin)
-  if (isAuthChecking) {
+  // 0. Full-App Refresh Loading Page (triggered by compact Refresh buttons)
+  if (isRefreshingApp) {
     return (
-      <div
-        id="M2_FIRST_LAUNCH"
-        className="h-screen w-screen bg-[#070503] text-[#FFF8EB] flex flex-col items-center justify-center p-4 font-mono select-none relative overflow-hidden"
-        role="status"
-        aria-label="M2 Master Ecosystem Solutions Initializing System & Session Check"
-      >
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-[#1c1306]/70 via-[#070503]/95 to-[#070503] pointer-events-none" />
-        <div className="relative z-10 flex flex-col items-center gap-5 text-center max-w-md w-full">
-          {/* M2 Logo / Mark */}
-          <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#D97706] via-[#FBBF24] to-[#F59E0B] p-0.5 shadow-[0_0_40px_rgba(245,158,11,0.3)] flex items-center justify-center">
-            <div className="w-full h-full bg-[#110C06] rounded-[14px] flex items-center justify-center">
-              <Shield className="w-7 h-7 text-[#FBBF24] stroke-[2.2]" />
-            </div>
-          </div>
-          {/* M2 Master Title & Startup Status */}
-          <div className="space-y-1.5">
-            <div className="text-base sm:text-lg font-black tracking-[0.16em] text-transparent bg-clip-text bg-gradient-to-r from-[#FFF8EB] via-[#FDE68A] to-[#F59E0B] font-mono drop-shadow-[0_0_16px_rgba(245,158,11,0.65)]">
-              M2 MASTER ECOSYSTEM SOLUTIONS
-            </div>
-            <div className="text-xs text-[#FBBF24] font-mono font-semibold tracking-wide flex items-center justify-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#FBBF24] animate-ping" />
-              <span>STARTUP STATUS: INITIALIZING OBSIDIAN GOLD ENCLAVE...</span>
-            </div>
-            <div className="text-[11px] text-[#C7B08A] font-mono">
-              Zero-Trust Hardware Integrity & Session Verification
-            </div>
-          </div>
-          {/* Subtle Progress Indicator */}
-          <div className="w-64 bg-[#110C06] rounded-full h-1.5 overflow-hidden border border-[rgba(245,158,11,0.3)] p-0.5 mt-2">
-            <div className="h-full bg-gradient-to-r from-[#D97706] via-[#FBBF24] to-[#FDE68A] rounded-full w-3/4 animate-pulse" />
-          </div>
-        </div>
-      </div>
+      <M2ExecutiveLoadingView
+        id="M2_REFRESH_LOADING"
+        ariaLabel="M2 Master Ecosystem Solutions Refreshing Application"
+        statusText="Refreshing application..."
+      />
     );
   }
 
-  // 2. Authoritative Pre-Boot Authenticator / Login Gate Phase
-  // User NEVER sees Bootstrap module or any protected interface prior to successful authentication
+  // 1. Universal Welcome / Splash Screen for unauthenticated users
+  // Shown immediately on app load with zero flash of the old loading box.
+  // Tapping "Enter Portal" opens this app's own independent Login Page.
+  if (!isAuthenticated && !isSplashDismissed) {
+    return (
+      <M2GlobalOverlayProvider>
+        <M2UniversalSplashScreen
+          profile={M2_PARENT_SPLASH_PROFILE}
+          allowEcosystemPreview={true}
+          onEnterPortal={handleEnterPortal}
+        />
+        <React.Suspense fallback={null}>
+          <M2BackSafetyConfirmModal />
+        </React.Suspense>
+      </M2GlobalOverlayProvider>
+    );
+  }
+
+  // 2. M2_FIRST_LAUNCH: Lightweight Pre-Boot Session Verification Shell (for returning signed-in sessions)
+  if (isAuthChecking) {
+    return (
+      <M2ExecutiveLoadingView
+        id="M2_FIRST_LAUNCH"
+        ariaLabel="M2 Master Ecosystem Solutions Initializing System & Session Check"
+        statusText="Initializing system & session check..."
+        subtitle="Zero-Trust Hardware Integrity & Session Verification"
+      />
+    );
+  }
+
+  // 3. Independent Pre-Boot Login Gate (opened only after clicking "Enter Portal")
   if (!isAuthenticated) {
     return (
       <M2GlobalOverlayProvider>
         <EnterprisePreBootAuthenticatorGate
           onAuthenticated={handleAuthSuccess}
+          onRefreshApp={handleRefreshApp}
           systemLoading={isAuthChecking}
         />
         <React.Suspense fallback={null}>
@@ -3393,6 +3415,7 @@ export default function App() {
         lastAutoRefreshTime={lastAutoRefreshTime}
         globalHoverStyle={globalHoverStyle}
         onLogout={handleLogout}
+        onRefreshApp={handleRefreshApp}
         authenticatedUser={currentAuthSession?.username || 'm2-master'}
       />
 

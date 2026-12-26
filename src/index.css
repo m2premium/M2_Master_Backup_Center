@@ -3376,3 +3376,75 @@ a,
     animation: none !important;
   }
 }
+
+/* Universal M2 Splash Screen Engine — subtle compositor-only motion */
+@keyframes m2-splash-enter-kf {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes m2-splash-progress-kf {
+  0% {
+    transform: scaleX(0.08);
+    opacity: 0.7;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes m2-splash-wave-drift-kf {
+  0%, 100% {
+    transform: translate3d(0, 0, 0);
+  }
+  50% {
+    transform: translate3d(1.5%, -6px, 0);
+  }
+}
+
+@keyframes m2-splash-aura-kf {
+  0%, 100% {
+    transform: scale(1);
+    opacity: 0.42;
+  }
+  50% {
+    transform: scale(1.07);
+    opacity: 0.56;
+  }
+}
+
+.m2-splash-enter {
+  animation: m2-splash-enter-kf 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.m2-splash-progress {
+  animation: m2-splash-progress-kf 900ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.m2-splash-wave-mid {
+  animation: m2-splash-wave-drift-kf 12s ease-in-out infinite;
+  will-change: transform;
+}
+
+.m2-splash-aura {
+  animation: m2-splash-aura-kf 8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .m2-splash-enter,
+  .m2-splash-progress,
+  .m2-splash-wave-mid,
+  .m2-splash-aura {
+    animation: none !important;
+  }
+}
+
+

@@ -1721,21 +1721,6 @@ export const EnterpriseAccordionNav: React.FC<EnterpriseAccordionNavProps> = ({
                 {renderModuleRow(pinnedDashboard, 1)}
               </div>
             )}
-
-            {/* Install Module Button (Enhanced in Navigation Bar) */}
-            <div className="space-y-1.5">
-              <button
-                type="button"
-                id="btn-nav-install-module"
-                data-testid="btn-nav-install-module"
-                onClick={openEnhancedInstallModal}
-                className={`w-full min-h-[38px] flex items-center justify-center gap-2 px-3 py-2 rounded-2xl text-xs font-semibold transition-colors cursor-pointer group active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 ${navTheme.installBtn}`}
-                title="Install a custom module, authorized catalog package, or JSON manifest"
-              >
-                <Package className={`w-4 h-4 group-hover:scale-110 transition-transform duration-200 shrink-0 ${navTheme.triggerIcon}`} />
-                <span className="truncate">Install Module</span>
-              </button>
-            </div>
           </div>
 
           {/* MIDDLE SCROLLABLE SECTION: Modules List Only (No Group Formatting) */}
@@ -1757,31 +1742,18 @@ export const EnterpriseAccordionNav: React.FC<EnterpriseAccordionNavProps> = ({
             </div>
           </div>
 
-          {/* BOTTOM SECTION: Advanced & System + Restart / Exit */}
+          {/* BOTTOM SECTION: Install Module + Restart / Exit */}
           <div className={`relative z-10 shrink-0 pt-2.5 mt-2 border-t space-y-2 ${navTheme.bottomBorder}`}>
             <button
               type="button"
-              id="sidebar-advanced-system-btn"
-              onPointerDown={markSelectionStart}
-              onClick={() => {
-                setActiveTab('advanced-system');
-                setSidebarState((prev) => transitionAfterSelection(prev, 'advanced-system'));
-                if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-                  closeMobileNav();
-                }
-              }}
-              className={`w-full min-h-[40px] flex items-center justify-between px-3 py-2 rounded-2xl border text-xs transition-colors cursor-pointer group focus-visible:outline-none focus-visible:ring-2 ${navTheme.focusRing} ${
-                isTabMatching(activeTab, 'advanced-system')
-                  ? `m2-curved-active-item ${navTheme.rowActiveText}`
-                  : navTheme.advIdle
-              }`}
-              title="Open Advanced & System Center"
+              id="btn-nav-install-module"
+              data-testid="btn-nav-install-module"
+              onClick={openEnhancedInstallModal}
+              className={`w-full min-h-[38px] flex items-center justify-center gap-2 px-3 py-2 rounded-2xl text-xs font-semibold transition-colors cursor-pointer group active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 ${navTheme.installBtn}`}
+              title="Install a custom module, authorized catalog package, or JSON manifest"
             >
-              <div className="flex items-center gap-2">
-                <Sliders className={`w-3.5 h-3.5 group-hover:rotate-90 transition-transform duration-200 ${navTheme.triggerIcon}`} />
-                <span className="font-semibold tracking-tight">Advanced & System</span>
-              </div>
-              <ChevronRight className={`w-3.5 h-3.5 ${navTheme.advChevron}`} />
+              <Package className={`w-4 h-4 group-hover:scale-110 transition-transform duration-200 shrink-0 ${navTheme.triggerIcon}`} />
+              <span className="truncate">Install Module</span>
             </button>
 
             <div className="grid grid-cols-2 gap-2">

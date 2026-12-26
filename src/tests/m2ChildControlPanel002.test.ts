@@ -630,7 +630,8 @@ async function runCmdM2Ccp002Tests() {
       // Render UI components cleanly with SSR & responsive grid classes
       const landingHtml = renderToStaticMarkup(React.createElement(M2ChildControlPanelView));
       assert(landingHtml.includes('M2 Child Control Panel'));
-      assert(landingHtml.includes('Super Admin Vault Password'));
+      assert(!landingHtml.includes('ccp-unlock-form'));
+      assert(!landingHtml.includes('Super Admin Vault Password'));
       const detailHtml = renderToStaticMarkup(
         React.createElement(M2ChildAppDetailDashboard, {
           appRegistrationId: offlineAppId,

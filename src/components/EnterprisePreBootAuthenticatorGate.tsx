@@ -49,10 +49,12 @@ function persistRememberPreference(rememberMe: boolean, username: string): void 
 interface EnterprisePreBootAuthenticatorGateProps {
   onAuthenticated: (session: M2AuthSessionData) => void;
   systemLoading?: boolean;
+  onRefreshApp?: () => void;
 }
 
 export const EnterprisePreBootAuthenticatorGate: React.FC<EnterprisePreBootAuthenticatorGateProps> = ({
   onAuthenticated,
+  onRefreshApp,
 }) => {
   const shouldReduceMotion = useReducedMotion() ?? false;
 
@@ -389,6 +391,7 @@ export const EnterprisePreBootAuthenticatorGate: React.FC<EnterprisePreBootAuthe
     setRememberMe: handleSetRememberMe,
     biometricSupported,
     biometricUnavailableReason,
+    onRefreshApp,
     currentThemeId,
     onSelectTheme: (themeId) => {
       m2AuthThemeService.setActiveTheme(themeId);
