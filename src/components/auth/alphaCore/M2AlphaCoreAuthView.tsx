@@ -13,6 +13,8 @@ import { M2PasswordInput } from './M2PasswordInput';
 import { M2RememberMe } from './M2RememberMe';
 import { M2BiometricButton } from './M2BiometricButton';
 import { M2PrimarySignInButton } from './M2PrimarySignInButton';
+import { M2AuthStyleSwitcher } from './M2AuthStyleSwitcher';
+import { M2DigitalEarthVisual } from './M2DigitalEarthVisual';
 
 interface M2AlphaCoreAuthViewProps extends AuthSharedFormProps {
   tokens: AlphaCoreThemeTokens;
@@ -61,6 +63,8 @@ export const M2AlphaCoreAuthView: React.FC<M2AlphaCoreAuthViewProps> = ({
   rememberMe = false,
   setRememberMe,
   biometricSupported = false,
+  currentThemeId,
+  onSelectTheme,
 }) => {
   const isListening =
     focusedField === 'username' ||
@@ -71,21 +75,21 @@ export const M2AlphaCoreAuthView: React.FC<M2AlphaCoreAuthViewProps> = ({
     authMode === 'REGISTER'
       ? {
           title: 'Create Account',
-          subtitle: 'Provision your M2 Master Ecosystem access',
+          subtitle: 'Provision your M2 Master Ecosystem Solutions access',
           cta: 'CREATE ACCOUNT',
           loading: 'PROVISIONING...',
         }
       : authMode === 'RESET_PASSWORD'
       ? {
           title: 'Reset Access',
-          subtitle: 'Recover your M2 Master Ecosystem account',
+          subtitle: 'Recover your M2 Master Ecosystem Solutions account',
           cta: 'SEND RESET LINK',
           loading: 'SENDING...',
         }
       : {
           title: 'Welcome Back',
           emoji: '👋',
-          subtitle: 'Sign in to your M2 Master Ecosystem account',
+          subtitle: 'Sign in to your M2 Master Ecosystem Solutions account',
           cta: 'SIGN IN',
           loading: 'SIGNING IN...',
         };
@@ -102,17 +106,39 @@ export const M2AlphaCoreAuthView: React.FC<M2AlphaCoreAuthViewProps> = ({
       tokens={tokens}
       isSuccessExit={isSuccessExit}
       header={<M2BrandHeader tokens={tokens} />}
+      styleSwitcher={
+        <M2AuthStyleSwitcher
+          tokens={tokens}
+          currentThemeId={currentThemeId}
+          onSelectTheme={onSelectTheme}
+          disabled={isSubmitting}
+        />
+      }
       stage={
-        <>
-          <M2AIAvatarDisplay
-            tokens={tokens}
-            isListening={isListening}
-            isThinking={isSubmitting}
-            isSpeaking={Boolean(successStatus)}
-            shouldReduceMotion={shouldReduceMotion}
-          />
-          <M2AlphaCoreBadge tokens={tokens} label="ALPHA CORE" />
-        </>
+        tokens.id === 'THEME_BLUE_GALAXY' ? (
+          <>
+            <M2DigitalEarthVisual
+              tokens={tokens}
+              isThinking={isSubmitting}
+              shouldReduceMotion={shouldReduceMotion}
+            />
+            <M2AlphaCoreBadge tokens={tokens} label="BLUE GALAXY" />
+          </>
+        ) : (
+          <>
+            <M2AIAvatarDisplay
+              tokens={tokens}
+              isListening={isListening}
+              isThinking={isSubmitting}
+              isSpeaking={Boolean(successStatus)}
+              shouldReduceMotion={shouldReduceMotion}
+            />
+            <M2AlphaCoreBadge
+              tokens={tokens}
+              label={tokens.id === 'THEME_PURPLE_NEXUS' ? 'PURPLE NEXUS' : 'ALPHA CORE'}
+            />
+          </>
+        )
       }
       panel={
         <M2AuthPanel
@@ -325,7 +351,7 @@ export const M2AlphaCoreAuthView: React.FC<M2AlphaCoreAuthViewProps> = ({
                   disabled={isSubmitting}
                 />
                 <p className={`text-[10.5px] sm:text-[11px] px-1 leading-snug ${tokens.subHeadingClass}`}>
-                  We will verify your account identity through the existing M2 Master Ecosystem recovery service.
+                  We will verify your account identity through the existing M2 Master Ecosystem Solutions recovery service.
                 </p>
               </>
             )}

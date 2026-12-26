@@ -204,7 +204,7 @@ export function createM2MasterApiRouter(deps: M2MasterApiRouterDeps): express.Ro
   router.get('/docs', (_req: Request, res: Response) => {
     res.json({
       success: true,
-      service: 'M2 Master Ecosystem Authoritative Backend API Foundation',
+      service: 'M2 Master Ecosystem Solutions Authoritative Backend API Foundation',
       version: 'v1.0.0',
       basePath: '/api/m2-master',
       requiredSecurityHeaders: {

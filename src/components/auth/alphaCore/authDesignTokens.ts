@@ -326,6 +326,172 @@ export const ALPHA_CORE_THEME_TOKENS: Record<AuthThemeId, AlphaCoreThemeTokens> 
       ctaText: '#021226',
     },
   },
+
+  THEME_PURPLE_NEXUS: {
+    id: 'THEME_PURPLE_NEXUS',
+    shellBgClass:
+      'bg-[#05030d] bg-[radial-gradient(ellipse_80%_55%_at_50%_20%,rgba(168,85,247,0.22)_0%,rgba(109,40,217,0.1)_42%,rgba(5,3,13,1)_80%)]',
+    frameBorderClass: 'border-[#a855f7]/55',
+    frameGlowClass:
+      'shadow-[0_0_44px_rgba(168,85,247,0.2),0_0_16px_rgba(124,58,237,0.22),inset_0_0_24px_rgba(168,85,247,0.08)]',
+    topNotchBgClass: 'bg-[#090518]/95',
+    topNotchBorderClass: 'border-[#a855f7]/50',
+    chamberBgClass:
+      'bg-[radial-gradient(ellipse_70%_75%_at_50%_46%,rgba(168,85,247,0.22)_0%,rgba(46,16,101,0.58)_42%,rgba(5,3,13,0.97)_80%)]',
+    chamberVignetteClass:
+      'bg-[linear-gradient(180deg,rgba(5,3,13,0.65)_0%,rgba(5,3,13,0)_20%,rgba(5,3,13,0)_74%,rgba(5,3,13,0.96)_100%)]',
+
+    brandTitleAccentClass:
+      'text-transparent bg-clip-text bg-gradient-to-r from-[#d8b4fe] via-[#a855f7] to-[#7c3aed]',
+    brandSubtitleDotClass: 'text-[#c084fc]',
+
+    hudPanelClass:
+      'bg-[#1e0b3a]/50 border-[#a855f7]/45 shadow-[0_0_18px_rgba(168,85,247,0.18),inset_0_0_10px_rgba(192,132,252,0.08)]',
+    hudAccentTextClass: 'text-[#d8b4fe]',
+    hudBarClass: 'bg-gradient-to-t from-[#7c3aed] to-[#d8b4fe]',
+    hudBarDimClass: 'bg-[#c084fc]/30',
+    avatarFallbackBgClass: 'bg-[#120624]',
+    avatarFallbackBorderClass: 'border-[#a855f7]/40',
+    avatarGlowRingClass: 'border-[#a855f7]/40 shadow-[0_0_30px_rgba(168,85,247,0.3)]',
+    scanLineClass: 'bg-gradient-to-r from-transparent via-[#c084fc]/65 to-transparent',
+
+    badgeContainerClass:
+      'bg-[#0f0620]/90 border-[#a855f7]/45 shadow-[0_0_18px_rgba(168,85,247,0.22),inset_0_1px_0_rgba(255,255,255,0.08)]',
+    badgeDotClass: 'bg-[#c084fc] shadow-[0_0_8px_rgba(192,132,252,0.85)]',
+    badgeTextClass: 'text-[#f5f3ff]',
+
+    panelClass:
+      'bg-[linear-gradient(180deg,rgba(24,11,48,0.9)_0%,rgba(14,7,30,0.94)_48%,rgba(8,4,18,0.97)_100%)] border-[#a855f7]/50 shadow-[0_0_34px_rgba(124,58,237,0.2),inset_0_1px_0_rgba(233,213,255,0.28)]',
+    panelTopGlowClass:
+      'bg-[radial-gradient(ellipse_65%_50%_at_50%_0%,rgba(168,85,247,0.24)_0%,transparent_75%)]',
+    headingClass: 'text-[#faf5ff]',
+    subHeadingClass: 'text-[#b8a5d6]',
+
+    tabsRailClass: 'bg-[#090414]/85 border-[#a855f7]/30',
+    tabDividerClass: 'bg-[#a855f7]/25',
+    tabActiveClass:
+      'bg-gradient-to-b from-[#d8b4fe] via-[#a855f7] to-[#7c3aed] text-[#140529] shadow-[0_0_18px_rgba(168,85,247,0.48),inset_0_1px_0_rgba(255,255,255,0.45)]',
+    tabInactiveClass: 'text-[#dfd3f2] hover:text-white hover:bg-white/5',
+
+    inputLabelClass: 'text-[#d8b4fe]',
+    inputWrapClass: 'bg-[#0b0519]/88 border-[#a855f7]/50 hover:border-[#c084fc]/80',
+    inputWrapFocusClass:
+      'border-[#d8b4fe] shadow-[0_0_16px_rgba(168,85,247,0.3),inset_0_0_10px_rgba(168,85,247,0.08)]',
+    inputIconClass: 'text-[#c084fc]',
+    inputTextClass: 'text-[#faf5ff] placeholder:text-[#7f6b9e]',
+    validBadgeClass: 'bg-[#c084fc] text-[#140529] shadow-[0_0_10px_rgba(192,132,252,0.55)]',
+    eyeButtonClass: 'text-[#d6c7ee] hover:text-[#e9d5ff]',
+
+    checkboxCheckedClass: 'bg-[#a855f7] border-[#a855f7] text-white shadow-[0_0_12px_rgba(168,85,247,0.5)]',
+    checkboxUncheckedClass: 'bg-[#0b0519] border-[#a855f7]/55 text-transparent',
+    checkboxLabelClass: 'text-[#ede9fe]',
+    actionDividerClass: 'bg-[#b8a5d6]/30',
+    biometricButtonClass:
+      'bg-[#130826]/88 border-[#a855f7]/50 text-[#f5f3ff] hover:border-[#c084fc] hover:shadow-[0_0_14px_rgba(168,85,247,0.28)]',
+    biometricIconClass: 'text-[#c084fc]',
+
+    primaryButtonClass:
+      'bg-gradient-to-r from-[#c084fc] via-[#9333ea] to-[#6d28d9] text-white hover:brightness-110 active:scale-[0.99]',
+    primaryButtonShadowClass:
+      'shadow-[0_0_26px_rgba(168,85,247,0.45),0_6px_20px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.38)]',
+
+    errorBannerClass: 'bg-[#2f0b18]/92 border-[#fb7185]/55 text-[#ffe4e6]',
+    successBannerClass: 'bg-[#0d2420]/92 border-[#34d399]/60 text-[#d1fae5]',
+
+    svg: {
+      primary: '#7c3aed',
+      secondary: '#c084fc',
+      bright: '#e9d5ff',
+      glowRgba: 'rgba(168,85,247,0.48)',
+      cyanRgba: 'rgba(192,132,252,0.52)',
+      darkStop: '#090414',
+      midStop: '#2e1065',
+      ctaText: '#faf5ff',
+    },
+  },
+
+  THEME_BLUE_GALAXY: {
+    id: 'THEME_BLUE_GALAXY',
+    shellBgClass:
+      'bg-[#020617] bg-[radial-gradient(ellipse_85%_60%_at_50%_18%,rgba(34,211,238,0.16)_0%,rgba(59,130,246,0.12)_36%,rgba(99,102,241,0.08)_60%,rgba(2,6,23,1)_84%)]',
+    frameBorderClass: 'border-[#38bdf8]/50',
+    frameGlowClass:
+      'shadow-[0_0_44px_rgba(56,189,248,0.18),0_0_18px_rgba(99,102,241,0.18),inset_0_0_22px_rgba(56,189,248,0.07)]',
+    topNotchBgClass: 'bg-[#030b1f]/95',
+    topNotchBorderClass: 'border-[#38bdf8]/45',
+    chamberBgClass:
+      'bg-[radial-gradient(ellipse_72%_78%_at_50%_42%,rgba(37,99,235,0.2)_0%,rgba(15,23,66,0.62)_46%,rgba(2,6,23,0.97)_84%)]',
+    chamberVignetteClass:
+      'bg-[linear-gradient(180deg,rgba(2,6,23,0.55)_0%,rgba(2,6,23,0)_22%,rgba(2,6,23,0)_76%,rgba(2,6,23,0.95)_100%)]',
+
+    brandTitleAccentClass:
+      'text-transparent bg-clip-text bg-gradient-to-r from-[#22d3ee] via-[#3b82f6] to-[#818cf8]',
+    brandSubtitleDotClass: 'text-[#38bdf8]',
+
+    hudPanelClass:
+      'bg-[#0b1b3d]/55 border-[#38bdf8]/45 shadow-[0_0_16px_rgba(56,189,248,0.18),inset_0_0_10px_rgba(129,140,248,0.08)]',
+    hudAccentTextClass: 'text-[#7dd3fc]',
+    hudBarClass: 'bg-gradient-to-t from-[#2563eb] to-[#22d3ee]',
+    hudBarDimClass: 'bg-[#7dd3fc]/30',
+    avatarFallbackBgClass: 'bg-[#061533]',
+    avatarFallbackBorderClass: 'border-[#38bdf8]/40',
+    avatarGlowRingClass: 'border-[#38bdf8]/40 shadow-[0_0_28px_rgba(34,211,238,0.25)]',
+    scanLineClass: 'bg-gradient-to-r from-transparent via-[#22d3ee]/65 to-transparent',
+
+    badgeContainerClass:
+      'bg-[#040f29]/90 border-[#38bdf8]/45 shadow-[0_0_18px_rgba(59,130,246,0.22),inset_0_1px_0_rgba(255,255,255,0.08)]',
+    badgeDotClass: 'bg-[#22d3ee] shadow-[0_0_8px_rgba(34,211,238,0.85)]',
+    badgeTextClass: 'text-[#eff6ff]',
+
+    panelClass:
+      'bg-[linear-gradient(180deg,rgba(10,24,58,0.9)_0%,rgba(6,15,38,0.94)_48%,rgba(3,9,24,0.97)_100%)] border-[#38bdf8]/50 shadow-[0_0_34px_rgba(59,130,246,0.2),inset_0_1px_0_rgba(186,230,253,0.3)]',
+    panelTopGlowClass:
+      'bg-[radial-gradient(ellipse_65%_50%_at_50%_0%,rgba(34,211,238,0.2)_0%,transparent_75%)]',
+    headingClass: 'text-[#f0f9ff]',
+    subHeadingClass: 'text-[#94b2d9]',
+
+    tabsRailClass: 'bg-[#030b1f]/85 border-[#38bdf8]/30',
+    tabDividerClass: 'bg-[#38bdf8]/25',
+    tabActiveClass:
+      'bg-gradient-to-b from-[#67e8f9] via-[#38bdf8] to-[#2563eb] text-[#021226] shadow-[0_0_18px_rgba(56,189,248,0.48),inset_0_1px_0_rgba(255,255,255,0.5)]',
+    tabInactiveClass: 'text-[#cde3f9] hover:text-white hover:bg-white/5',
+
+    inputLabelClass: 'text-[#67e8f9]',
+    inputWrapClass: 'bg-[#040e24]/88 border-[#38bdf8]/50 hover:border-[#67e8f9]/80',
+    inputWrapFocusClass:
+      'border-[#67e8f9] shadow-[0_0_16px_rgba(34,211,238,0.28),inset_0_0_10px_rgba(99,102,241,0.08)]',
+    inputIconClass: 'text-[#67e8f9]',
+    inputTextClass: 'text-[#f0f9ff] placeholder:text-[#6283ab]',
+    validBadgeClass: 'bg-[#22d3ee] text-[#021226] shadow-[0_0_10px_rgba(34,211,238,0.55)]',
+    eyeButtonClass: 'text-[#c2dcf5] hover:text-[#67e8f9]',
+
+    checkboxCheckedClass: 'bg-[#22d3ee] border-[#22d3ee] text-[#021226] shadow-[0_0_12px_rgba(34,211,238,0.5)]',
+    checkboxUncheckedClass: 'bg-[#040e24] border-[#38bdf8]/55 text-transparent',
+    checkboxLabelClass: 'text-[#e0f2fe]',
+    actionDividerClass: 'bg-[#94b2d9]/30',
+    biometricButtonClass:
+      'bg-[#061433]/88 border-[#38bdf8]/50 text-[#f0f9ff] hover:border-[#67e8f9] hover:shadow-[0_0_14px_rgba(34,211,238,0.26)]',
+    biometricIconClass: 'text-[#22d3ee]',
+
+    primaryButtonClass:
+      'bg-gradient-to-r from-[#22d3ee] via-[#3b82f6] to-[#6366f1] text-white hover:brightness-110 active:scale-[0.99]',
+    primaryButtonShadowClass:
+      'shadow-[0_0_26px_rgba(59,130,246,0.45),0_6px_20px_rgba(0,0,0,0.45),inset_0_1px_0_rgba(255,255,255,0.4)]',
+
+    errorBannerClass: 'bg-[#2f0b18]/92 border-[#fb7185]/55 text-[#ffe4e6]',
+    successBannerClass: 'bg-[#05261f]/92 border-[#34d399]/60 text-[#d1fae5]',
+
+    svg: {
+      primary: '#2563eb',
+      secondary: '#22d3ee',
+      bright: '#bae6fd',
+      glowRgba: 'rgba(59,130,246,0.45)',
+      cyanRgba: 'rgba(34,211,238,0.52)',
+      darkStop: '#020617',
+      midStop: '#1e3a8a',
+      ctaText: '#ffffff',
+    },
+  },
 };
 
 export function getAlphaCoreTokens(themeId: AuthThemeId): AlphaCoreThemeTokens {

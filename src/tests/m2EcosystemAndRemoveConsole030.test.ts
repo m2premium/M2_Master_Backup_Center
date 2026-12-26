@@ -34,19 +34,20 @@ console.log(' M2 MASTER ECOSYSTEM — CMD-029 & CMD-030 VERIFICATION SUITE');
 console.log('====================================================================\n');
 
 // 1. Identity Transformation
-test('Identity constants reflect M2 Master Ecosystem', () => {
-  assert.equal(M2_ECOSYSTEM_IDENTITY.productName, 'M2 Master Ecosystem');
-  assert.equal(M2_ECOSYSTEM_IDENTITY.displayNameUpper, 'M2 MASTER ECOSYSTEM');
+test('Identity constants reflect M2 Master Ecosystem Solutions', () => {
+  assert.equal(M2_ECOSYSTEM_IDENTITY.companyName, 'M2 Master Ecosystem Solutions');
+  assert.equal(M2_ECOSYSTEM_IDENTITY.productName, 'M2 Master Ecosystem Solutions');
+  assert.equal(M2_ECOSYSTEM_IDENTITY.displayNameUpper, 'M2 MASTER ECOSYSTEM SOLUTIONS');
   assert.equal(M2_ECOSYSTEM_IDENTITY.roadmapChildAppsCount, 15);
 });
 
-test('Active HTML, PWA manifest, and metadata.json use M2 Master Ecosystem', () => {
+test('Active HTML, PWA manifest, and metadata.json use M2 Master Ecosystem Solutions', () => {
   const html = fs.readFileSync('index.html', 'utf8');
   const viteCfg = fs.readFileSync('vite.config.ts', 'utf8');
   const meta = JSON.parse(fs.readFileSync('metadata.json', 'utf8'));
-  assert.match(html, /<title>M2 Master Ecosystem/);
-  assert.match(viteCfg, /name:\s*'M2 Master Ecosystem'/);
-  assert.equal(meta.name, 'M2 Master Ecosystem');
+  assert.match(html, /<title>M2 Master Ecosystem Solutions/);
+  assert.match(viteCfg, /name:\s*'M2 Master Ecosystem Solutions'/);
+  assert.equal(meta.name, 'M2 Master Ecosystem Solutions');
   assert.doesNotMatch(meta.description, /M2 Browser|M2 Academy/);
 });
 

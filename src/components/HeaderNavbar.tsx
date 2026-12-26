@@ -723,7 +723,7 @@ export const HeaderNavbar: React.FC<HeaderNavbarProps> = ({
               <span
                 className="font-black tracking-wider text-xs sm:text-sm text-red-500 drop-shadow-[0_0_14px_rgba(239,68,68,0.95)]"
               >
-                M2 MASTER ECOSYSTEM
+                M2 MASTER ECOSYSTEM SOLUTIONS
               </span>
               <span
                 className={`rounded-full px-2 py-0.5 text-[9px] font-mono font-bold flex items-center gap-1.5 ${

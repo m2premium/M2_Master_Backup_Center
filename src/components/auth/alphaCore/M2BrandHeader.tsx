@@ -24,7 +24,7 @@ export const M2BrandHeader: React.FC<M2BrandHeaderProps> = ({ tokens }) => {
         <svg
           viewBox="0 0 92 76"
           role="img"
-          aria-label="M2 Master Ecosystem Logo"
+          aria-label="M2 Master Ecosystem Solutions Logo"
           className="w-full h-full drop-shadow-[0_0_12px_rgba(255,255,255,0.25)]"
         >
           <defs>
@@ -80,18 +80,18 @@ export const M2BrandHeader: React.FC<M2BrandHeaderProps> = ({ tokens }) => {
 
       {/* Brand Wordmark & Subtitle */}
       <div className="flex flex-col items-start min-w-0">
-        <h1 className="text-[1.15rem] sm:text-[1.5rem] leading-none font-black tracking-[0.03em] whitespace-nowrap">
+        <h1 className="text-[0.95rem] sm:text-[1.15rem] leading-[1.08] font-black tracking-[0.025em]">
           <span className="text-white">M2 MASTER </span>
-          <span className={tokens.brandTitleAccentClass}>ECOSYSTEM</span>
+          <span className={tokens.brandTitleAccentClass}>ECOSYSTEM SOLUTIONS</span>
         </h1>
-        <p className="mt-1 text-[9px] sm:text-[10px] font-semibold tracking-[0.18em] text-[#d4ebea]/90 whitespace-nowrap flex items-center gap-1 sm:gap-1.5">
+        <p className="mt-1 text-[8.5px] sm:text-[9.5px] font-semibold tracking-[0.16em] text-[#d4ebea]/90 whitespace-nowrap flex items-center gap-1 sm:gap-1.5">
           <span>AI</span>
           <span aria-hidden="true" className={tokens.brandSubtitleDotClass}>•</span>
           <span>APPS</span>
           <span aria-hidden="true" className={tokens.brandSubtitleDotClass}>•</span>
           <span>DATA</span>
           <span aria-hidden="true" className={tokens.brandSubtitleDotClass}>•</span>
-          <span>SOLUTIONS</span>
+          <span>PLATFORM</span>
         </p>
       </div>
     </header>

@@ -191,10 +191,10 @@ export const EnterpriseStatusBar: React.FC<EnterpriseStatusBarProps> = ({
         <button
           onClick={() => setActiveTab?.('advanced-system')}
           className="hidden xs:flex sm:flex items-center gap-1 sm:gap-1.5 text-rose-200 hover:text-white transition-colors cursor-pointer shrink-0"
-          title="M2 Master Ecosystem Advanced & System Information"
+          title="M2 Master Ecosystem Solutions Advanced & System Information"
         >
           <span className="font-black text-rose-100 drop-shadow-[0_0_10px_rgba(244,63,94,0.7)]">M2</span>
-          <span className="hidden md:inline font-black text-rose-100 drop-shadow-[0_0_10px_rgba(244,63,94,0.7)]">ECOSYSTEM</span>
+          <span className="hidden md:inline font-black text-rose-100 drop-shadow-[0_0_10px_rgba(244,63,94,0.7)]">ECOSYSTEM SOLUTIONS</span>
           <span className="text-rose-300 font-bold text-[10px]">V{currentVersion}</span>
         </button>
       </div>

@@ -1,6 +1,7 @@
 import { AuthThemeId, AuthThemeDefinition } from '../types/authThemeTypes';
 
 const STORAGE_KEY = 'm2_active_auth_theme';
+const PLATFORM_DEFAULT_STORAGE_KEY = 'm2_platform_default_auth_theme';
 
 export const AUTH_THEMES: Record<AuthThemeId, AuthThemeDefinition> = {
   THEME_ORIGINAL_TEAL: {
@@ -83,6 +84,60 @@ export const AUTH_THEMES: Record<AuthThemeId, AuthThemeDefinition> = {
     characterName: 'M2 AI ALPHA CORE',
     characterDescription: 'Permanent M2 AI Master female android avatar standing within deep azure holographic rings.',
   },
+
+  THEME_PURPLE_NEXUS: {
+    id: 'THEME_PURPLE_NEXUS',
+    themeNumber: 4,
+    name: 'M2 Purple Nexus',
+    shortTag: 'Purple Nexus',
+    badge: 'STYLE 01',
+    description: 'Deep navy and black background with purple/violet neon accents, glassmorphism auth card, and 3D-inspired M2 orbital branding.',
+    visualFeatures: [
+      'Deep navy/black nexus backdrop with violet rim glow',
+      'Glassmorphism authentication panel with crisp borders',
+      '3D-inspired M2 orbital logo & permanent AI avatar stage',
+      'Instant theme switching with zero functional or security changes',
+      'Full keyboard accessibility and reduced-motion support',
+    ],
+    colors: {
+      primary: '#A855F7',
+      secondary: '#C084FC',
+      accent: '#7C3AED',
+      bgGradient: 'from-[#1e0b3a]/85 via-[#090414]/95 to-[#05030d]',
+      cardBg: 'bg-[#120724]/88',
+      border: 'border-[rgba(168,85,247,0.45)]',
+      glow: 'rgba(168,85,247,0.32)',
+    },
+    characterName: 'M2 AI ALPHA CORE',
+    characterDescription: 'Permanent M2 AI Master avatar illuminated by violet orbital nexus rings.',
+  },
+
+  THEME_BLUE_GALAXY: {
+    id: 'THEME_BLUE_GALAXY',
+    themeNumber: 5,
+    name: 'M2 Blue Galaxy',
+    shortTag: 'Blue Galaxy',
+    badge: 'STYLE 02',
+    description: 'Deep navy enterprise canvas with cyan, electric blue and indigo gradients, pure-vector Digital Earth network visual, and glassmorphism card.',
+    visualFeatures: [
+      'Deep navy backdrop with cyan, electric blue and purple gradients',
+      'Lightweight pure-SVG Digital Earth & global network visual',
+      'Modern enterprise glassmorphism authentication card',
+      'Subtle GPU-only motion honoring prefers-reduced-motion',
+      'Zero external image dependencies and identical auth logic',
+    ],
+    colors: {
+      primary: '#22D3EE',
+      secondary: '#3B82F6',
+      accent: '#818CF8',
+      bgGradient: 'from-[#0b1b3d]/85 via-[#030b1f]/95 to-[#020617]',
+      cardBg: 'bg-[#060f26]/88',
+      border: 'border-[rgba(56,189,248,0.45)]',
+      glow: 'rgba(59,130,246,0.3)',
+    },
+    characterName: 'DIGITAL EARTH NETWORK',
+    characterDescription: 'Vector orbital globe illustrating connected M2 Master Ecosystem Solutions applications.',
+  },
 };
 
 type ThemeChangeListener = (themeId: AuthThemeId) => void;
@@ -106,16 +161,76 @@ class M2AuthThemeService {
   private restoreFromStorage(): void {
     try {
       if (typeof window !== 'undefined' && window.localStorage) {
-        const saved = window.localStorage.getItem(STORAGE_KEY) as AuthThemeId;
-        if (saved && AUTH_THEMES[saved]) {
-          this.currentThemeId = saved;
-        } else {
-          this.currentThemeId = 'THEME_ORIGINAL_TEAL';
+        const personal = window.localStorage.getItem(STORAGE_KEY) as AuthThemeId;
+        if (personal && AUTH_THEMES[personal]) {
+          this.currentThemeId = personal;
+          return;
+        }
+        const platformDefault = window.localStorage.getItem(PLATFORM_DEFAULT_STORAGE_KEY) as AuthThemeId;
+        if (platformDefault && AUTH_THEMES[platformDefault]) {
+          this.currentThemeId = platformDefault;
+          return;
         }
       }
     } catch {
-      this.currentThemeId = 'THEME_ORIGINAL_TEAL';
+      // storage unavailable
     }
+    this.currentThemeId = 'THEME_ORIGINAL_TEAL';
+  }
+
+  public hasUserPreference(): boolean {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const saved = window.localStorage.getItem(STORAGE_KEY) as AuthThemeId;
+        return Boolean(saved && AUTH_THEMES[saved]);
+      }
+    } catch {
+      // ignore
+    }
+    return false;
+  }
+
+  public getPlatformDefaultThemeId(): AuthThemeId {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        const saved = window.localStorage.getItem(PLATFORM_DEFAULT_STORAGE_KEY) as AuthThemeId;
+        if (saved && AUTH_THEMES[saved]) return saved;
+      }
+    } catch {
+      // ignore
+    }
+    return 'THEME_ORIGINAL_TEAL';
+  }
+
+  /**
+   * Super Admin platform default setter.
+   * NEVER overwrites an existing user's personal preference.
+   */
+  public setPlatformDefaultTheme(themeId: AuthThemeId): void {
+    if (!AUTH_THEMES[themeId]) return;
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.setItem(PLATFORM_DEFAULT_STORAGE_KEY, themeId);
+      }
+    } catch {
+      // storage unavailable
+    }
+    if (!this.hasUserPreference()) {
+      this.currentThemeId = themeId;
+      this.notifyListeners();
+    }
+  }
+
+  public clearUserPreference(): void {
+    try {
+      if (typeof window !== 'undefined' && window.localStorage) {
+        window.localStorage.removeItem(STORAGE_KEY);
+      }
+    } catch {
+      // ignore
+    }
+    this.currentThemeId = this.getPlatformDefaultThemeId();
+    this.notifyListeners();
   }
 
   public getActiveThemeId(): AuthThemeId {
@@ -128,6 +243,8 @@ class M2AuthThemeService {
 
   public getAllThemes(): AuthThemeDefinition[] {
     return [
+      AUTH_THEMES.THEME_PURPLE_NEXUS,
+      AUTH_THEMES.THEME_BLUE_GALAXY,
       AUTH_THEMES.THEME_ORIGINAL_TEAL,
       AUTH_THEMES.THEME_MODERN_ORANGE,
       AUTH_THEMES.THEME_DARK_BLUE,

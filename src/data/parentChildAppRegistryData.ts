@@ -11,9 +11,10 @@ import type {
 } from '../types/m2EcosystemTypes';
 
 export const M2_ECOSYSTEM_IDENTITY = {
-  productName: 'M2 Master Ecosystem',
-  displayNameUpper: 'M2 MASTER ECOSYSTEM',
-  previousName: 'M2 Master Platform',
+  companyName: 'M2 Master Ecosystem Solutions',
+  productName: 'M2 Master Ecosystem Solutions',
+  displayNameUpper: 'M2 MASTER ECOSYSTEM SOLUTIONS',
+  previousName: 'M2 Master Ecosystem',
   technicalPackageName: 'm2-ai-master',
   architectureVersion: '3.0.0-ECOSYSTEM',
   transformationCommandId: 'M2-ECOSYSTEM-TRANSFORMATION-029',

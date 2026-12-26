@@ -1122,7 +1122,7 @@ export const INITIAL_AUTHORITATIVE_REAL_MODULES: AuthoritativeRealModule[] = [
     },
     integration: {
       apiEndpoints: ['/api/alpha/commands', '/api/alpha/tts', '/api/alpha/stt', '/api/v1/global-intel/research/execute'],
-      dependencies: ['KM-001-CORE-KERNEL', 'M2-MEDIA-ENGINE', 'M2-CRASHED-CENTRE', 'M2-BROWSER', 'MOD-M2-KNOWLEDGE'],
+      dependencies: ['KM-001-CORE-KERNEL', 'MOD-CRASHED-CENTRE', 'MOD-M2-KNOWLEDGE'],
       providesHooks: ['useAlphaAssistantState', 'useAlphaPageReader'],
       telemetryEnabled: true,
       fatherSyncCompatible: true,
@@ -1703,7 +1703,7 @@ export const INITIAL_AUTHORITATIVE_REAL_MODULES: AuthoritativeRealModule[] = [
     },
     integration: {
       apiEndpoints: ['/api/workflow/create', '/api/workflow/execute', '/api/workflow/rollback'],
-      dependencies: ['MOD-M2-NIE', 'MOD-CRASHED-CENTRE', 'MOD-BROWSER', 'MODULE-001'],
+      dependencies: ['MOD-M2-NIE', 'MOD-CRASHED-CENTRE'],
       providesHooks: ['useM2WorkflowEngine'],
       telemetryEnabled: true,
       fatherSyncCompatible: true,
@@ -1775,7 +1775,7 @@ export const INITIAL_AUTHORITATIVE_REAL_MODULES: AuthoritativeRealModule[] = [
     },
     integration: {
       apiEndpoints: ['/api/knowledge/search', '/api/knowledge/ingest', '/api/knowledge/research', '/api/knowledge/verify'],
-      dependencies: ['MOD-M2-NIE', 'MOD-M2-WORKFLOW', 'MOD-M2-NOTE', 'MOD-BROWSER'],
+      dependencies: ['MOD-M2-NIE', 'MOD-M2-WORKFLOW'],
       providesHooks: ['useM2KnowledgeEngine'],
       telemetryEnabled: true,
       fatherSyncCompatible: true,
@@ -2121,7 +2121,7 @@ export const INITIAL_AUTHORITATIVE_REAL_MODULES: AuthoritativeRealModule[] = [
     },
     integration: {
       apiEndpoints: ['/api/universal/dispatch', '/api/universal/registry', '/api/universal/metrics'],
-      dependencies: ['KM-001-CORE-KERNEL', 'MOD-M2-NIE', 'MOD-M2-KNOWLEDGE', 'M2-CRASHED-CENTRE'],
+      dependencies: ['KM-001-CORE-KERNEL', 'MOD-M2-NIE', 'MOD-M2-KNOWLEDGE', 'MOD-CRASHED-CENTRE'],
       providesHooks: ['useM2UniversalApiEngine'],
       telemetryEnabled: true,
       fatherSyncCompatible: true,
@@ -2150,7 +2150,7 @@ export const INITIAL_AUTHORITATIVE_REAL_MODULES: AuthoritativeRealModule[] = [
     name: 'M2 Social Media',
     version: '1.0.0',
     status: 'ACTIVE',
-    description: 'Centralized M2 Social Media & Secure Account Manager. Multi-platform account management, AES-256-GCM Password Vault, M2 Browser session integration, and encrypted ZIP backup/restore.',
+    description: 'Centralized M2 Social Media & Secure Account Manager. Multi-platform account management, AES-256-GCM Password Vault, secure independent session vault, and encrypted ZIP backup/restore.',
     registry: {
       registeredAt: '2026-09-20T00:00:00Z',
       registrationSequence: 30,
@@ -2185,7 +2185,7 @@ export const INITIAL_AUTHORITATIVE_REAL_MODULES: AuthoritativeRealModule[] = [
     },
     integration: {
       apiEndpoints: ['/api/social/accounts', '/api/social/vault', '/api/social/backup', '/api/social/sessions'],
-      dependencies: ['KM-001-CORE-KERNEL', 'MOD-BROWSER', 'ZERO-SECRET-VAULT'],
+      dependencies: ['KM-001-CORE-KERNEL', 'ZERO-SECRET-VAULT'],
       providesHooks: ['useM2SocialMedia', 'useVaultStatus'],
       telemetryEnabled: true,
       fatherSyncCompatible: true,

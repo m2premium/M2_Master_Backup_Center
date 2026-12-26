@@ -6,6 +6,7 @@ interface M2AuthShellProps {
   header: React.ReactNode;
   stage: React.ReactNode;
   panel: React.ReactNode;
+  styleSwitcher?: React.ReactNode;
   isSuccessExit?: boolean;
 }
 
@@ -20,6 +21,7 @@ export const M2AuthShell: React.FC<M2AuthShellProps> = ({
   header,
   stage,
   panel,
+  styleSwitcher,
   isSuccessExit = false,
 }) => {
   return (
@@ -59,7 +61,10 @@ export const M2AuthShell: React.FC<M2AuthShellProps> = ({
               strokeOpacity="0.6"
             />
           </svg>
-          {header}
+          <div className="w-full flex items-center justify-between gap-2">
+            <div className="flex-1 min-w-0 flex items-center justify-center">{header}</div>
+            {styleSwitcher && <div className="shrink-0">{styleSwitcher}</div>}
+          </div>
         </div>
 
         {/* Central Holographic Avatar Stage — flex-1 min-h-0 auto-scales to remaining viewport height */}

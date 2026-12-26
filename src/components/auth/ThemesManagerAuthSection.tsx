@@ -21,11 +21,15 @@ export const ThemesManagerAuthSection: React.FC = () => {
   const [activeThemeId, setActiveThemeId] = useState<AuthThemeId>(() =>
     m2AuthThemeService.getActiveThemeId()
   );
+  const [platformDefaultId, setPlatformDefaultId] = useState<AuthThemeId>(() =>
+    m2AuthThemeService.getPlatformDefaultThemeId()
+  );
   const [justActivated, setJustActivated] = useState<string | null>(null);
 
   useEffect(() => {
     const unsub = m2AuthThemeService.subscribe((id) => {
       setActiveThemeId(id);
+      setPlatformDefaultId(m2AuthThemeService.getPlatformDefaultThemeId());
     });
     return () => unsub();
   }, []);
@@ -36,7 +40,18 @@ export const ThemesManagerAuthSection: React.FC = () => {
   const handleActivate = (theme: AuthThemeDefinition) => {
     m2AuthThemeService.setActiveTheme(theme.id);
     setActiveThemeId(theme.id);
-    setJustActivated(`Successfully activated ${theme.name}! This theme will now render on the pre-boot login screen.`);
+    setJustActivated(`Successfully activated ${theme.name} as your personal login screen style.`);
+    setTimeout(() => {
+      setJustActivated(null);
+    }, 4500);
+  };
+
+  const handleSetPlatformDefault = (theme: AuthThemeDefinition) => {
+    m2AuthThemeService.setPlatformDefaultTheme(theme.id);
+    setPlatformDefaultId(theme.id);
+    setJustActivated(
+      `Set ${theme.name} as the platform default for users without a personal preference. Existing personal choices remain untouched.`
+    );
     setTimeout(() => {
       setJustActivated(null);
     }, 4500);
@@ -54,7 +69,7 @@ export const ThemesManagerAuthSection: React.FC = () => {
                 PRE-BOOT GATE
               </span>
               <span className="text-xs font-mono text-emerald-400 bg-emerald-950/60 px-2 py-0.5 rounded border border-emerald-500/30">
-                3 AUTHORITATIVE THEMES
+                {themes.length} AUTHORITATIVE THEMES
               </span>
               <span className="text-xs font-mono text-slate-400 bg-slate-800 px-2 py-0.5 rounded border border-slate-700">
                 PERSISTENT LOCAL STORAGE
@@ -108,6 +123,7 @@ export const ThemesManagerAuthSection: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {themes.map((theme) => {
           const isActive = theme.id === activeThemeId;
+          const isPlatformDefault = theme.id === platformDefaultId;
 
           return (
             <motion.div
@@ -145,7 +161,11 @@ export const ThemesManagerAuthSection: React.FC = () => {
                 {/* Visual Preview Graphic */}
                 <div
                   className={`w-full h-40 rounded-2xl relative overflow-hidden mb-4 border flex flex-col justify-between p-4 shadow-inner ${
-                    theme.id === 'THEME_ORIGINAL_TEAL'
+                    theme.id === 'THEME_PURPLE_NEXUS'
+                      ? 'bg-gradient-to-br from-[#05030d] via-[#2e1065] to-[#6d28d9] border-[#a855f7]/50'
+                      : theme.id === 'THEME_BLUE_GALAXY'
+                      ? 'bg-gradient-to-br from-[#020617] via-[#1e3a8a] to-[#0891b2] border-[#38bdf8]/50'
+                      : theme.id === 'THEME_ORIGINAL_TEAL'
                       ? 'bg-gradient-to-b from-[#0e2422] via-[#0a1b19] to-[#071313] border-[#20E6B2]/30'
                       : theme.id === 'THEME_MODERN_ORANGE'
                       ? 'bg-gradient-to-br from-[#FF5100] via-[#C93500] to-[#3D0A00] border-white/30'
@@ -209,28 +229,43 @@ export const ThemesManagerAuthSection: React.FC = () => {
                 </div>
               </div>
 
-              {/* Action Button */}
-              <button
-                type="button"
-                onClick={() => handleActivate(theme)}
-                className={`w-full py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
-                  isActive
-                    ? 'bg-[#20E6B2] text-[#071313] shadow-lg shadow-[#20E6B2]/20 font-extrabold cursor-default'
-                    : 'bg-white/10 hover:bg-white/20 text-white hover:scale-[1.01]'
-                }`}
-              >
-                {isActive ? (
-                  <>
-                    <Check className="w-4 h-4 stroke-[3]" />
-                    <span>Currently Active On Login Gate</span>
-                  </>
-                ) : (
-                  <>
-                    <span>Activate Theme {theme.themeNumber}</span>
-                    <ArrowRight className="w-4 h-4" />
-                  </>
-                )}
-              </button>
+              {/* Action Buttons */}
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => handleActivate(theme)}
+                  className={`w-full py-3 px-4 rounded-xl font-bold text-xs flex items-center justify-center gap-2 transition-all cursor-pointer ${
+                    isActive
+                      ? 'bg-[#20E6B2] text-[#071313] shadow-lg shadow-[#20E6B2]/20 font-extrabold cursor-default'
+                      : 'bg-white/10 hover:bg-white/20 text-white hover:scale-[1.01]'
+                  }`}
+                >
+                  {isActive ? (
+                    <>
+                      <Check className="w-4 h-4 stroke-[3]" />
+                      <span>Currently Active On Login Gate</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Activate {theme.shortTag}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => handleSetPlatformDefault(theme)}
+                  disabled={isPlatformDefault}
+                  className={`w-full py-2 px-3 rounded-lg text-[11px] font-semibold border transition-colors cursor-pointer disabled:cursor-default ${
+                    isPlatformDefault
+                      ? 'bg-cyan-950/50 border-cyan-500/40 text-cyan-300'
+                      : 'bg-transparent border-slate-700 text-slate-300 hover:bg-white/5 hover:border-slate-500'
+                  }`}
+                >
+                  {isPlatformDefault ? 'Platform Default Style' : 'Set as Platform Default (Super Admin)'}
+                </button>
+              </div>
             </motion.div>
           );
         })}

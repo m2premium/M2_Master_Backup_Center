@@ -152,7 +152,7 @@ export const M2RemoteControlSubView: React.FC<M2RemoteControlSubViewProps> = ({
               <button
                 onClick={() => {
                   m2RemoteControlService.unlockM2Instance();
-                  onShowToast('M2 Master Ecosystem unlocked by SuperAdmin override', 'success');
+                  onShowToast('M2 Master Ecosystem Solutions unlocked by SuperAdmin override', 'success');
                 }}
                 className="px-3.5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold flex items-center gap-1.5 shadow-md"
               >

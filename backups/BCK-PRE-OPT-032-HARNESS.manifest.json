@@ -1,0 +1,23 @@
+{
+  "backupId": "BCK-PRE-OPT-032-HARNESS",
+  "createdAt": "2026-12-24T03:21:32.170Z",
+  "files": [
+    {
+      "path": "src/services/api/m2UniversalApiEngineVerification.ts",
+      "bytes": 18439,
+      "sha256": "e7d695e984bfa887e2f44b844b6ca48303f701e5cef8d3a47849eb7213776498"
+    },
+    {
+      "path": "src/services/developer/m2DeveloperEngineVerification.ts",
+      "bytes": 14865,
+      "sha256": "2d6b0580b3478d9443f9f45f0112a82684dd3936ea2d41d294e78bfde54849e8"
+    },
+    {
+      "path": "src/services/workflow/m2WorkflowValidationHarness.ts",
+      "bytes": 26345,
+      "sha256": "de4537688d1d5cf14ef9620a6549b458600ea0707e1d3165d76e77fd70c51788"
+    }
+  ],
+  "archiveBytes": 15794,
+  "verified": true
+}

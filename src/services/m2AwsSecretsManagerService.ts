@@ -68,6 +68,8 @@ export class M2AwsSecretsManagerService {
   private hydratedKeysCount: number = 0;
   private lastHydrationAt?: string;
   private lastHydrationError?: string;
+  private lastWarnedRegion: string | null = null;
+  private lastWarnedSecretName: string | null = null;
 
   private constructor() {
     this.region = this.resolveRegion();
@@ -117,9 +119,13 @@ export class M2AwsSecretsManagerService {
   private resolveRegion(): string {
     const rawRegion = (process.env.AWS_REGION || process.env.AWS_DEFAULT_REGION || 'us-east-1').trim();
     if (!/^[a-z]{2}(-[a-z]+)+-\d+$/.test(rawRegion)) {
-      console.warn(`[M2-AWS-SECRETS] Warning: Configured region '${rawRegion}' does not match standard AWS pattern. Defaulting to 'us-east-1'.`);
+      if (this.lastWarnedRegion !== rawRegion) {
+        this.lastWarnedRegion = rawRegion;
+        console.warn(`[M2-AWS-SECRETS] Warning: Configured region '${rawRegion}' does not match standard AWS pattern. Defaulting to 'us-east-1'.`);
+      }
       return 'us-east-1';
     }
+    this.lastWarnedRegion = null;
     return rawRegion;
   }
 
@@ -130,9 +136,13 @@ export class M2AwsSecretsManagerService {
     const raw = (process.env.M2_AWS_SECRETS_MANAGER_NAME || 'm2-master/github-token').trim();
     const validation = this.validateSecretName(raw);
     if (!validation.isValid) {
-      console.warn(`[M2-AWS-SECRETS] Configured secret name invalid (${validation.error}). Falling back to 'm2-master/github-token'.`);
+      if (this.lastWarnedSecretName !== raw) {
+        this.lastWarnedSecretName = raw;
+        console.warn(`[M2-AWS-SECRETS] Configured secret name invalid (${validation.error}). Falling back to 'm2-master/github-token'.`);
+      }
       return 'm2-master/github-token';
     }
+    this.lastWarnedSecretName = null;
     return raw;
   }
 

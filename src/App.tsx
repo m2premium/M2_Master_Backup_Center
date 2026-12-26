@@ -1,62 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import { AdminSidebar } from './components/AdminSidebar';
-import { AdminModulesView } from './components/AdminModulesView';
-import { ApplicationsManagerView } from './components/ApplicationsManagerView';
-import { DatabaseAbstractionView } from './components/DatabaseAbstractionView';
-import { DashboardView } from './components/DashboardView';
 import { HeaderNavbar } from './components/HeaderNavbar';
-import { HierarchyTreeView } from './components/HierarchyTreeView';
-import { InheritanceGovernanceView } from './components/InheritanceGovernanceView';
-import { KernelArchitectureView } from './components/KernelArchitectureView';
-import { EnterpriseLauncherArchitectureView } from './components/EnterpriseLauncherArchitectureView';
-import { EnterpriseBuildDeploymentView } from './components/EnterpriseBuildDeploymentView';
-import { EnterpriseAppFrameworkView } from './components/EnterpriseAppFrameworkView';
 import { ScreenViewportFrame, ViewportMode } from './components/ScreenViewportFrame';
-import { GlobalRegistryEngineView } from './components/GlobalRegistryEngineView';
 import { EnterpriseAccordionNav } from './components/EnterpriseAccordionNav';
-import { FloatingWorkspaceManager, deduplicateWorkspaceWindows } from './components/FloatingWorkspaceManager';
 import { EnterpriseStatusBar } from './components/EnterpriseStatusBar';
-import { EnterpriseNavigationView } from './components/EnterpriseNavigationView';
-import { SecurityAccessArchitectureView } from './components/SecurityAccessArchitectureView';
-import { DatabaseManagementView } from './components/DatabaseManagementView';
-import { EnterpriseAiPlatformView } from './components/EnterpriseAiPlatformView';
-import { EnterpriseBackupRecoveryView } from './components/EnterpriseBackupRecoveryView';
-import { EnterpriseVersionManagementView } from './components/EnterpriseVersionManagementView';
-import { EnterprisePlatformGovernanceView } from './components/EnterprisePlatformGovernanceView';
-import { MasterBootstrapInstallationView } from './components/MasterBootstrapInstallationView';
-const CveControlCenterView = React.lazy(() => import('./components/CveControlCenterView').then((m) => ({ default: m.CveControlCenterView })));
-const SdpControlCenterView = React.lazy(() => import('./components/SdpControlCenterView').then((m) => ({ default: m.SdpControlCenterView })));
-const AdvancedSystemCenterView = React.lazy(() => import('./components/advanced/AdvancedSystemCenterView').then((m) => ({ default: m.AdvancedSystemCenterView })));
-import { UniversalPackageParentChildView } from './components/UniversalPackageParentChildView';
-import { MasterImplementationControllerView } from './components/MasterImplementationControllerView';
-import { DevelopmentWorkspaceFoundationView } from './components/DevelopmentWorkspaceFoundationView';
-import { ProjectStructureManagerView } from './components/ProjectStructureManagerView';
-import { SourceRepositoryManagerView } from './components/SourceRepositoryManagerView';
-import { DevelopmentLauncherView } from './components/DevelopmentLauncherView';
-import { EnvironmentProfileManagerView } from './components/EnvironmentProfileManagerView';
-import { EnterpriseAiConfigurationManagerView } from './components/EnterpriseAiConfigurationManagerView';
-import { EnterpriseDatabaseConfigurationManagerView } from './components/EnterpriseDatabaseConfigurationManagerView';
-import { EnterpriseBuildToolsManagerView } from './components/EnterpriseBuildToolsManagerView';
-import { EnterpriseTestingFrameworkManagerView } from './components/EnterpriseTestingFrameworkManagerView';
-import { EnterpriseSelfHealingEngineView } from './components/EnterpriseSelfHealingEngineView';
-import { EnterpriseConfigurationEngineView } from './components/EnterpriseConfigurationEngineView';
-import { EnterpriseServiceManagerView } from './components/EnterpriseServiceManagerView';
-import { EnterpriseDependencyManagerView } from './components/EnterpriseDependencyManagerView';
-import { EnterpriseStartupManagerView } from './components/EnterpriseStartupManagerView';
-import { EnterpriseEventBusView } from './components/EnterpriseEventBusView';
-import { EnterpriseErrorManagementView } from './components/EnterpriseErrorManagementView';
-import { EnterprisePlatformHealthView } from './components/EnterprisePlatformHealthView';
-import { EnterprisePlatformBootstrapView } from './components/EnterprisePlatformBootstrapView';
-import { PlatformBootstrapLaunchController } from './components/PlatformBootstrapLaunchController';
 import { EnterprisePreBootAuthenticatorGate } from './components/EnterprisePreBootAuthenticatorGate';
 import { m2AuthService, M2AuthSessionData } from './services/m2AuthService';
-import { Pbf009PlatformEnvironmentsFoundationView } from './components/Pbf009PlatformEnvironmentsFoundationView';
-import { Pbf010PlatformWorkspacesFoundationView } from './components/Pbf010PlatformWorkspacesFoundationView';
-import { LiveModuleNavigationRegistryView } from './components/LiveModuleNavigationRegistryView';
-import { M2MasterRepairView } from './components/M2MasterRepairView';
-const ThemesManagerView = React.lazy(() => import('./components/ThemesManagerView').then((m) => ({ default: m.ThemesManagerView })));
 import { m2ThemeExecutionService } from './services/m2ThemeExecutionService';
 import { m2UiSoundService } from './services/m2UiSoundService';
+import { M2AlphaErrorBoundary } from './components/alpha/M2AlphaErrorBoundary';
+import { m2AlphaService } from './services/m2AlphaService';
+import { m2AlphaUniversalIntegrationLayer } from './services/m2AlphaUniversalIntegrationLayer';
+import { M2ConnectedModulesBar } from './components/navigation/M2ConnectedModulesBar';
+import { M2AuthoritativeModuleErrorBoundary } from './components/common/M2AuthoritativeModuleErrorBoundary';
+import { m2CrashedCentreService } from './services/m2CrashedCentreService';
+import { m2ParentNavigationService, BACK_PRIORITY } from './services/m2ParentNavigationService';
+import { OfflineIndicator } from './components/common/OfflineIndicator';
+import { M2GlobalOverlayProvider, M2GlobalOverlayLayer } from './components/M2GlobalOverlayManager';
+import { m2ModuleAdvancedSystemService } from './services/m2ModuleAdvancedSystemService';
+import { m2ModuleSkinControllerService } from './services/m2ModuleSkinControllerService';
+import { m2AuthoritativeModuleRegistryService } from './services/m2AuthoritativeModuleRegistryService';
+import { M2GlobalModuleHeader } from './components/navigation/M2GlobalModuleHeader';
+import { deduplicateWorkspaceWindows } from './utils/workspaceWindowUtils';
+
 function lazyWithRetry<T extends React.ComponentType<any>>(
   loader: () => Promise<{ default: T }>,
   retries = 2
@@ -84,46 +50,85 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
   });
 }
 
+// Lazy-loaded Dashboards, Tab Views, Role Workspaces & Administration Panels
+const AdminModulesView = lazyWithRetry(() => import('./components/AdminModulesView').then((m) => ({ default: m.AdminModulesView })));
+const ApplicationsManagerView = lazyWithRetry(() => import('./components/ApplicationsManagerView').then((m) => ({ default: m.ApplicationsManagerView })));
+const DatabaseAbstractionView = lazyWithRetry(() => import('./components/DatabaseAbstractionView').then((m) => ({ default: m.DatabaseAbstractionView })));
+const DashboardView = lazyWithRetry(() => import('./components/DashboardView').then((m) => ({ default: m.DashboardView })));
+const HierarchyTreeView = lazyWithRetry(() => import('./components/HierarchyTreeView').then((m) => ({ default: m.HierarchyTreeView })));
+const InheritanceGovernanceView = lazyWithRetry(() => import('./components/InheritanceGovernanceView').then((m) => ({ default: m.InheritanceGovernanceView })));
+const KernelArchitectureView = lazyWithRetry(() => import('./components/KernelArchitectureView').then((m) => ({ default: m.KernelArchitectureView })));
+const EnterpriseLauncherArchitectureView = lazyWithRetry(() => import('./components/EnterpriseLauncherArchitectureView').then((m) => ({ default: m.EnterpriseLauncherArchitectureView })));
+const EnterpriseBuildDeploymentView = lazyWithRetry(() => import('./components/EnterpriseBuildDeploymentView').then((m) => ({ default: m.EnterpriseBuildDeploymentView })));
+const EnterpriseAppFrameworkView = lazyWithRetry(() => import('./components/EnterpriseAppFrameworkView').then((m) => ({ default: m.EnterpriseAppFrameworkView })));
+const GlobalRegistryEngineView = lazyWithRetry(() => import('./components/GlobalRegistryEngineView').then((m) => ({ default: m.GlobalRegistryEngineView })));
+const EnterpriseNavigationView = lazyWithRetry(() => import('./components/EnterpriseNavigationView').then((m) => ({ default: m.EnterpriseNavigationView })));
+const SecurityAccessArchitectureView = lazyWithRetry(() => import('./components/SecurityAccessArchitectureView').then((m) => ({ default: m.SecurityAccessArchitectureView })));
+const DatabaseManagementView = lazyWithRetry(() => import('./components/DatabaseManagementView').then((m) => ({ default: m.DatabaseManagementView })));
+const EnterpriseAiPlatformView = lazyWithRetry(() => import('./components/EnterpriseAiPlatformView').then((m) => ({ default: m.EnterpriseAiPlatformView })));
+const EnterpriseBackupRecoveryView = lazyWithRetry(() => import('./components/EnterpriseBackupRecoveryView').then((m) => ({ default: m.EnterpriseBackupRecoveryView })));
+const EnterpriseVersionManagementView = lazyWithRetry(() => import('./components/EnterpriseVersionManagementView').then((m) => ({ default: m.EnterpriseVersionManagementView })));
+const EnterprisePlatformGovernanceView = lazyWithRetry(() => import('./components/EnterprisePlatformGovernanceView').then((m) => ({ default: m.EnterprisePlatformGovernanceView })));
+const MasterBootstrapInstallationView = lazyWithRetry(() => import('./components/MasterBootstrapInstallationView').then((m) => ({ default: m.MasterBootstrapInstallationView })));
+const CveControlCenterView = lazyWithRetry(() => import('./components/CveControlCenterView').then((m) => ({ default: m.CveControlCenterView })));
+const SdpControlCenterView = lazyWithRetry(() => import('./components/SdpControlCenterView').then((m) => ({ default: m.SdpControlCenterView })));
+const AdvancedSystemCenterView = lazyWithRetry(() => import('./components/advanced/AdvancedSystemCenterView').then((m) => ({ default: m.AdvancedSystemCenterView })));
+const UniversalPackageParentChildView = lazyWithRetry(() => import('./components/UniversalPackageParentChildView').then((m) => ({ default: m.UniversalPackageParentChildView })));
+const MasterImplementationControllerView = lazyWithRetry(() => import('./components/MasterImplementationControllerView').then((m) => ({ default: m.MasterImplementationControllerView })));
+const DevelopmentWorkspaceFoundationView = lazyWithRetry(() => import('./components/DevelopmentWorkspaceFoundationView').then((m) => ({ default: m.DevelopmentWorkspaceFoundationView })));
+const ProjectStructureManagerView = lazyWithRetry(() => import('./components/ProjectStructureManagerView').then((m) => ({ default: m.ProjectStructureManagerView })));
+const SourceRepositoryManagerView = lazyWithRetry(() => import('./components/SourceRepositoryManagerView').then((m) => ({ default: m.SourceRepositoryManagerView })));
+const DevelopmentLauncherView = lazyWithRetry(() => import('./components/DevelopmentLauncherView').then((m) => ({ default: m.DevelopmentLauncherView })));
+const EnvironmentProfileManagerView = lazyWithRetry(() => import('./components/EnvironmentProfileManagerView').then((m) => ({ default: m.EnvironmentProfileManagerView })));
+const EnterpriseAiConfigurationManagerView = lazyWithRetry(() => import('./components/EnterpriseAiConfigurationManagerView').then((m) => ({ default: m.EnterpriseAiConfigurationManagerView })));
+const EnterpriseDatabaseConfigurationManagerView = lazyWithRetry(() => import('./components/EnterpriseDatabaseConfigurationManagerView').then((m) => ({ default: m.EnterpriseDatabaseConfigurationManagerView })));
+const EnterpriseBuildToolsManagerView = lazyWithRetry(() => import('./components/EnterpriseBuildToolsManagerView').then((m) => ({ default: m.EnterpriseBuildToolsManagerView })));
+const EnterpriseTestingFrameworkManagerView = lazyWithRetry(() => import('./components/EnterpriseTestingFrameworkManagerView').then((m) => ({ default: m.EnterpriseTestingFrameworkManagerView })));
+const EnterpriseSelfHealingEngineView = lazyWithRetry(() => import('./components/EnterpriseSelfHealingEngineView').then((m) => ({ default: m.EnterpriseSelfHealingEngineView })));
+const EnterpriseConfigurationEngineView = lazyWithRetry(() => import('./components/EnterpriseConfigurationEngineView').then((m) => ({ default: m.EnterpriseConfigurationEngineView })));
+const EnterpriseServiceManagerView = lazyWithRetry(() => import('./components/EnterpriseServiceManagerView').then((m) => ({ default: m.EnterpriseServiceManagerView })));
+const EnterpriseDependencyManagerView = lazyWithRetry(() => import('./components/EnterpriseDependencyManagerView').then((m) => ({ default: m.EnterpriseDependencyManagerView })));
+const EnterpriseStartupManagerView = lazyWithRetry(() => import('./components/EnterpriseStartupManagerView').then((m) => ({ default: m.EnterpriseStartupManagerView })));
+const EnterpriseEventBusView = lazyWithRetry(() => import('./components/EnterpriseEventBusView').then((m) => ({ default: m.EnterpriseEventBusView })));
+const EnterpriseErrorManagementView = lazyWithRetry(() => import('./components/EnterpriseErrorManagementView').then((m) => ({ default: m.EnterpriseErrorManagementView })));
+const EnterprisePlatformHealthView = lazyWithRetry(() => import('./components/EnterprisePlatformHealthView').then((m) => ({ default: m.EnterprisePlatformHealthView })));
+const EnterprisePlatformBootstrapView = lazyWithRetry(() => import('./components/EnterprisePlatformBootstrapView').then((m) => ({ default: m.EnterprisePlatformBootstrapView })));
+const PlatformBootstrapLaunchController = lazyWithRetry(() => import('./components/PlatformBootstrapLaunchController').then((m) => ({ default: m.PlatformBootstrapLaunchController })));
+const Pbf009PlatformEnvironmentsFoundationView = lazyWithRetry(() => import('./components/Pbf009PlatformEnvironmentsFoundationView').then((m) => ({ default: m.Pbf009PlatformEnvironmentsFoundationView })));
+const Pbf010PlatformWorkspacesFoundationView = lazyWithRetry(() => import('./components/Pbf010PlatformWorkspacesFoundationView').then((m) => ({ default: m.Pbf010PlatformWorkspacesFoundationView })));
+const LiveModuleNavigationRegistryView = lazyWithRetry(() => import('./components/LiveModuleNavigationRegistryView').then((m) => ({ default: m.LiveModuleNavigationRegistryView })));
+const M2MasterRepairView = lazyWithRetry(() => import('./components/M2MasterRepairView').then((m) => ({ default: m.M2MasterRepairView })));
+const ThemesManagerView = lazyWithRetry(() => import('./components/ThemesManagerView').then((m) => ({ default: m.ThemesManagerView })));
 const UpdateCenterView = lazyWithRetry(() => import('./components/UpdateCenterView').then((m) => ({ default: m.UpdateCenterView })));
 const GlobalCommunicationCenterView = lazyWithRetry(() => import('./components/GlobalCommunicationCenterView').then((m) => ({ default: m.GlobalCommunicationCenterView })));
-import { M2GlobalHoverStylesView } from './components/M2GlobalHoverStylesView';
+const M2GlobalHoverStylesView = lazyWithRetry(() => import('./components/M2GlobalHoverStylesView').then((m) => ({ default: m.M2GlobalHoverStylesView })));
 const SetliteControlCenterView = lazyWithRetry(() => import('./components/setlite/SetliteControlCenterView').then((m) => ({ default: m.SetliteControlCenterView })));
 const M2ModuleChildTrackerView = lazyWithRetry(() => import('./components/m2module/M2ModuleChildTrackerView').then((m) => ({ default: m.M2ModuleChildTrackerView })));
 const M2ChildControlPanelView = lazyWithRetry(() => import('./components/ccp/M2ChildControlPanelView').then((m) => ({ default: m.M2ChildControlPanelView })));
 const M2CrashedCentreMainView = lazyWithRetry(() => import('./components/crashed-centre/M2CrashedCentreMainView').then((m) => ({ default: m.M2CrashedCentreMainView })));
 const M2AlphaMainView = lazyWithRetry(() => import('./components/alpha/M2AlphaMainView').then((m) => ({ default: m.M2AlphaMainView })));
-import { M2FloatingAlphaBar } from './components/alpha/M2FloatingAlphaBar';
-import { M2AlphaErrorBoundary } from './components/alpha/M2AlphaErrorBoundary';
-import { m2AlphaService } from './services/m2AlphaService';
-import { m2AlphaUniversalIntegrationLayer } from './services/m2AlphaUniversalIntegrationLayer';
 const M2NeuralIntelligenceEngineView = lazyWithRetry(() => import('./components/neural/M2NeuralIntelligenceEngineView').then((m) => ({ default: m.M2NeuralIntelligenceEngineView })));
 const UniversalApiDiscoveryView = lazyWithRetry(() => import('./components/api/UniversalApiDiscoveryView').then((m) => ({ default: m.UniversalApiDiscoveryView })));
 const M2UnifiedInfrastructureMainView = lazyWithRetry(() => import('./components/infrastructure/M2UnifiedInfrastructureMainView').then((m) => ({ default: m.M2UnifiedInfrastructureMainView })));
 const M2KnowledgeMainView = lazyWithRetry(() => import('./components/knowledge/M2KnowledgeMainView').then((m) => ({ default: m.M2KnowledgeMainView })));
-import { M2ConnectedModulesBar } from './components/navigation/M2ConnectedModulesBar';
 const M2VerificationMainView = lazyWithRetry(() => import('./components/verification/M2VerificationMainView').then((m) => ({ default: m.M2VerificationMainView })));
 const M2ApplicationIdentityCenterView = lazyWithRetry(() => import('./components/identity/M2ApplicationIdentityCenterView').then((m) => ({ default: m.M2ApplicationIdentityCenterView })));
 const M2SocialMediaMainView = lazyWithRetry(() => import('./components/social/M2SocialMediaMainView').then((m) => ({ default: m.M2SocialMediaMainView })));
 const UniversalPackageModuleMainView = lazyWithRetry(() => import('./components/universal-package/UniversalPackageModuleMainView').then((m) => ({ default: m.UniversalPackageModuleMainView })));
 const M2AutomationWorkflowEngineView = lazyWithRetry(() => import('./components/workflow/M2AutomationWorkflowEngineView').then((m) => ({ default: m.M2AutomationWorkflowEngineView })));
 const M2DeveloperAgentEngineView = lazyWithRetry(() => import('./components/developer/M2DeveloperAgentEngineView').then((m) => ({ default: m.M2DeveloperAgentEngineView })));
-import { SystemAiMonitoring } from './components/dashboard/SystemAiMonitoring';
-import { M2AuthoritativeModuleErrorBoundary } from './components/common/M2AuthoritativeModuleErrorBoundary';
-import { m2CrashedCentreService } from './services/m2CrashedCentreService';
-import { m2ParentNavigationService, BACK_PRIORITY } from './services/m2ParentNavigationService';
-import { M2BackSafetyConfirmModal } from './components/navigation/M2BackSafetyConfirmModal';
-import { M2GlobalImportUploadModal } from './components/common/M2GlobalImportUploadModal';
-import { M2AppUninstallConfirmDialog } from './components/common/M2AppUninstallConfirmDialog';
-import { OfflineIndicator } from './components/common/OfflineIndicator';
-import { M2InstallAppModal } from './components/common/M2InstallAppModal';
-import { M2GlobalOverlayProvider, M2GlobalOverlayLayer } from './components/M2GlobalOverlayManager';
-import { M2LayoutAuditHUD } from './components/common/M2LayoutAuditHUD';
-import { M2ModuleAdvancedSystemDrawer } from './components/common/M2ModuleAdvancedSystemDrawer';
-import { m2ModuleAdvancedSystemService } from './services/m2ModuleAdvancedSystemService';
-import { m2ModuleSkinControllerService } from './services/m2ModuleSkinControllerService';
-import { Navigation404ResolverView } from './components/Navigation404ResolverView';
-import { m2AuthoritativeModuleRegistryService } from './services/m2AuthoritativeModuleRegistryService';
-import { M2GlobalModuleHeader } from './components/navigation/M2GlobalModuleHeader';
+const SystemAiMonitoring = lazyWithRetry(() => import('./components/dashboard/SystemAiMonitoring').then((m) => ({ default: m.SystemAiMonitoring })));
+const Navigation404ResolverView = lazyWithRetry(() => import('./components/Navigation404ResolverView').then((m) => ({ default: m.Navigation404ResolverView })));
+
+// Lazy-loaded Modals, Drawers & Floating Overlays
+const FloatingWorkspaceManager = lazyWithRetry(() => import('./components/FloatingWorkspaceManager').then((m) => ({ default: m.FloatingWorkspaceManager })));
+const M2FloatingAlphaBar = lazyWithRetry(() => import('./components/alpha/M2FloatingAlphaBar').then((m) => ({ default: m.M2FloatingAlphaBar })));
+const M2BackSafetyConfirmModal = lazyWithRetry(() => import('./components/navigation/M2BackSafetyConfirmModal').then((m) => ({ default: m.M2BackSafetyConfirmModal })));
+const M2GlobalImportUploadModal = lazyWithRetry(() => import('./components/common/M2GlobalImportUploadModal').then((m) => ({ default: m.M2GlobalImportUploadModal })));
+const M2AppUninstallConfirmDialog = lazyWithRetry(() => import('./components/common/M2AppUninstallConfirmDialog').then((m) => ({ default: m.M2AppUninstallConfirmDialog })));
+const M2InstallAppModal = lazyWithRetry(() => import('./components/common/M2InstallAppModal').then((m) => ({ default: m.M2InstallAppModal })));
+const M2LayoutAuditHUD = lazyWithRetry(() => import('./components/common/M2LayoutAuditHUD').then((m) => ({ default: m.M2LayoutAuditHUD })));
+const M2ModuleAdvancedSystemDrawer = lazyWithRetry(() => import('./components/common/M2ModuleAdvancedSystemDrawer').then((m) => ({ default: m.M2ModuleAdvancedSystemDrawer })));
 import {
   classifyComponent,
   runNavigationClassificationAudit,
@@ -3263,7 +3268,7 @@ export default function App() {
         id="M2_FIRST_LAUNCH"
         className="h-screen w-screen bg-[#070503] text-[#FFF8EB] flex flex-col items-center justify-center p-4 font-mono select-none relative overflow-hidden"
         role="status"
-        aria-label="M2 Master Ecosystem Initializing System & Session Check"
+        aria-label="M2 Master Ecosystem Solutions Initializing System & Session Check"
       >
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_center,_var(--tw-gradient-stops))] from-[#1c1306]/70 via-[#070503]/95 to-[#070503] pointer-events-none" />
         <div className="relative z-10 flex flex-col items-center gap-5 text-center max-w-md w-full">
@@ -3275,8 +3280,8 @@ export default function App() {
           </div>
           {/* M2 Master Title & Startup Status */}
           <div className="space-y-1.5">
-            <div className="text-lg font-black tracking-[0.2em] text-transparent bg-clip-text bg-gradient-to-r from-[#FFF8EB] via-[#FDE68A] to-[#F59E0B] font-mono drop-shadow-[0_0_16px_rgba(245,158,11,0.65)]">
-              M2 MASTER ECOSYSTEM
+            <div className="text-base sm:text-lg font-black tracking-[0.16em] text-transparent bg-clip-text bg-gradient-to-r from-[#FFF8EB] via-[#FDE68A] to-[#F59E0B] font-mono drop-shadow-[0_0_16px_rgba(245,158,11,0.65)]">
+              M2 MASTER ECOSYSTEM SOLUTIONS
             </div>
             <div className="text-xs text-[#FBBF24] font-mono font-semibold tracking-wide flex items-center justify-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-[#FBBF24] animate-ping" />
@@ -3304,7 +3309,9 @@ export default function App() {
           onAuthenticated={handleAuthSuccess}
           systemLoading={isAuthChecking}
         />
-        <M2BackSafetyConfirmModal />
+        <React.Suspense fallback={null}>
+          <M2BackSafetyConfirmModal />
+        </React.Suspense>
       </M2GlobalOverlayProvider>
     );
   }
@@ -5251,14 +5258,16 @@ export default function App() {
           </ScreenViewportFrame>
 
           {/* Floating Workspace Windows Overlay */}
-          <FloatingWorkspaceManager
-            windows={windows}
-            setWindows={setWindows}
-            activeWindowId={activeWindowId}
-            setActiveWindowId={setActiveWindowId}
-            onSaveSession={handleSaveWorkspaceSession}
-            onResetLayout={handleResetWorkspaceLayout}
-          />
+          <React.Suspense fallback={null}>
+            <FloatingWorkspaceManager
+              windows={windows}
+              setWindows={setWindows}
+              activeWindowId={activeWindowId}
+              setActiveWindowId={setActiveWindowId}
+              onSaveSession={handleSaveWorkspaceSession}
+              onResetLayout={handleResetWorkspaceLayout}
+            />
+          </React.Suspense>
         </main>
       </div>
     </div>
@@ -5278,18 +5287,20 @@ export default function App() {
       {isBootControllerActive && (
         <div className="fixed inset-0 z-[150] bg-black/90 backdrop-blur-xl flex flex-col p-4 sm:p-6 overflow-y-auto custom-scrollbar">
           <div className="max-w-6xl w-full mx-auto my-auto">
-            <PlatformBootstrapLaunchController
-              isDiagnosticOverlay={true}
-              onCloseOverlay={() => setIsBootControllerActive(false)}
-              onBootCompleted={(sessionData) => {
-                setIsBootControllerActive(false);
-                setActiveTab('dashboard');
-              }}
-              onNavigateToTab={(tab) => {
-                setIsBootControllerActive(false);
-                setActiveTab(tab);
-              }}
-            />
+            <React.Suspense fallback={null}>
+              <PlatformBootstrapLaunchController
+                isDiagnosticOverlay={true}
+                onCloseOverlay={() => setIsBootControllerActive(false)}
+                onBootCompleted={(sessionData) => {
+                  setIsBootControllerActive(false);
+                  setActiveTab('dashboard');
+                }}
+                onNavigateToTab={(tab) => {
+                  setIsBootControllerActive(false);
+                  setActiveTab(tab);
+                }}
+              />
+            </React.Suspense>
           </div>
         </div>
       )}
@@ -5297,29 +5308,32 @@ export default function App() {
       {/* M2 Global Overlay Layer - Root level container for all Header & Module Floating Overlays */}
       <M2GlobalOverlayLayer />
 
-      {/* M2 Alpha Persistent Floating Interaction Bar Overlay (Suppressed on Dashboard and M2-Alpha Center) */}
-      <M2FloatingAlphaBar activeTab={activeTab} onNavigateToModule={(tab) => setActiveTab(tab)} />
+      {/* Lazy-loaded Modals, Drawers & Floating Overlays */}
+      <React.Suspense fallback={null}>
+        {/* M2 Alpha Persistent Floating Interaction Bar Overlay (Suppressed on Dashboard and M2-Alpha Center) */}
+        <M2FloatingAlphaBar activeTab={activeTab} onNavigateToModule={(tab) => setActiveTab(tab)} />
 
-      {/* M2 Global Layout Space Auditor HUD (Development-Time & Live Verification) */}
-      <M2LayoutAuditHUD activeTab={activeTab} />
+        {/* M2 Global Layout Space Auditor HUD (Development-Time & Live Verification) */}
+        <M2LayoutAuditHUD activeTab={activeTab} />
 
-      {/* M2 Global Authoritative Import / Upload Modal */}
-      <M2GlobalImportUploadModal />
+        {/* M2 Global Authoritative Import / Upload Modal */}
+        <M2GlobalImportUploadModal />
 
-      {/* M2 Mandatory Backup-First App Uninstall Confirmation Dialog */}
-      <M2AppUninstallConfirmDialog />
+        {/* M2 Mandatory Backup-First App Uninstall Confirmation Dialog */}
+        <M2AppUninstallConfirmDialog />
 
-      {/* M2 Global Module Advanced & System Drawer (Clean Main Module Rule) */}
-      <M2ModuleAdvancedSystemDrawer />
+        {/* M2 Global Module Advanced & System Drawer (Clean Main Module Rule) */}
+        <M2ModuleAdvancedSystemDrawer />
 
-      {/* M2 Universal Back Safety Confirmation Modal & Root Double-Back Prompt */}
-      <M2BackSafetyConfirmModal />
+        {/* M2 Universal Back Safety Confirmation Modal & Root Double-Back Prompt */}
+        <M2BackSafetyConfirmModal />
+
+        {/* M2 Universal Install App & Update Center Modal */}
+        <M2InstallAppModal />
+      </React.Suspense>
 
       {/* M2 PWA Offline & Connection Restored Indicator */}
       <OfflineIndicator />
-
-      {/* M2 Universal Install App & Update Center Modal */}
-      <M2InstallAppModal />
     </M2GlobalOverlayProvider>
   );
 }

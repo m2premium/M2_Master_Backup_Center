@@ -74,7 +74,7 @@ export const M2AuthThemeSelectorModal: React.FC<M2AuthThemeSelectorModalProps> =
                     Authentication Presentation Themes
                   </h2>
                   <p className="text-xs text-slate-400 font-mono">
-                    Select from 3 authoritative M2 Master visual experiences. Presentation only.
+                    Select from {themes.length} authoritative M2 Master visual experiences. Presentation only.
                   </p>
                 </div>
               </div>
@@ -109,7 +109,11 @@ export const M2AuthThemeSelectorModal: React.FC<M2AuthThemeSelectorModalProps> =
                         <div className="flex items-center justify-between gap-2 mb-3">
                           <span
                             className={`text-[9px] font-mono px-2 py-0.5 rounded-full font-bold uppercase tracking-wider border ${
-                              theme.id === 'THEME_ORIGINAL_TEAL'
+                              theme.id === 'THEME_PURPLE_NEXUS'
+                                ? 'bg-purple-950/70 border-purple-500/45 text-purple-200'
+                                : theme.id === 'THEME_BLUE_GALAXY'
+                                ? 'bg-blue-950/70 border-sky-400/45 text-sky-200'
+                                : theme.id === 'THEME_ORIGINAL_TEAL'
                                 ? 'bg-emerald-950/60 border-emerald-500/40 text-emerald-300'
                                 : theme.id === 'THEME_MODERN_ORANGE'
                                 ? 'bg-orange-950/60 border-orange-500/40 text-orange-300'
@@ -129,7 +133,11 @@ export const M2AuthThemeSelectorModal: React.FC<M2AuthThemeSelectorModalProps> =
                         {/* Visual Miniature Mockup Box */}
                         <div
                           className={`w-full h-28 rounded-xl relative overflow-hidden mb-3 border flex items-center justify-center p-2 transition-transform duration-300 group-hover:scale-[1.02] ${
-                            theme.id === 'THEME_ORIGINAL_TEAL'
+                            theme.id === 'THEME_PURPLE_NEXUS'
+                              ? 'bg-gradient-to-br from-[#05030d] via-[#2e1065] to-[#6d28d9] border-[#a855f7]/45'
+                              : theme.id === 'THEME_BLUE_GALAXY'
+                              ? 'bg-gradient-to-br from-[#020617] via-[#1e3a8a] to-[#0891b2] border-[#38bdf8]/45'
+                              : theme.id === 'THEME_ORIGINAL_TEAL'
                               ? 'bg-gradient-to-b from-[#091716] via-[#051110] to-[#020908] border-[#20E6B2]/30'
                               : theme.id === 'THEME_MODERN_ORANGE'
                               ? 'bg-gradient-to-tr from-[#801800] via-[#FF5100] to-[#FFA043] border-white/30'
@@ -140,14 +148,18 @@ export const M2AuthThemeSelectorModal: React.FC<M2AuthThemeSelectorModalProps> =
                           <div className="flex items-center gap-2 w-full max-w-[180px] bg-black/40 backdrop-blur-md rounded-lg p-2 border border-white/20">
                             <div
                               className={`w-7 h-7 rounded-full shrink-0 flex items-center justify-center text-white ${
-                                theme.id === 'THEME_ORIGINAL_TEAL'
+                                theme.id === 'THEME_PURPLE_NEXUS'
+                                  ? 'bg-[#a855f7] text-white'
+                                  : theme.id === 'THEME_BLUE_GALAXY'
+                                  ? 'bg-[#22d3ee] text-[#020617]'
+                                  : theme.id === 'THEME_ORIGINAL_TEAL'
                                   ? 'bg-[#20E6B2] text-black'
                                   : theme.id === 'THEME_MODERN_ORANGE'
                                   ? 'bg-[#FF6B00] text-white'
                                   : 'bg-[#00B4D8] text-black'
                               }`}
                             >
-                              {theme.id === 'THEME_ORIGINAL_TEAL' ? (
+                              {theme.id === 'THEME_PURPLE_NEXUS' || theme.id === 'THEME_ORIGINAL_TEAL' ? (
                                 <Sparkles className="w-3.5 h-3.5" />
                               ) : theme.id === 'THEME_MODERN_ORANGE' ? (
                                 <Flame className="w-3.5 h-3.5" />

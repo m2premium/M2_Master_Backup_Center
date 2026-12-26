@@ -1661,7 +1661,7 @@ class M2AlphaService
         id: 'FLT-OPT-001',
         faultId: 'OPT-CACHE-SYNC',
         moduleCode: 'MOD-003',
-        moduleName: 'M2 Master Ecosystem',
+        moduleName: 'M2 Master Ecosystem Solutions',
         severity: 'LOW',
         title: 'Volatile Cache & Stream Alignment',
         titleHausa: 'Daidaita Bayanan Cache da Layin Sadarwa',

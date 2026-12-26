@@ -1645,7 +1645,7 @@ export class M2MasterApiFoundationService {
 
     return {
       success: isHealthy,
-      service: 'M2 Master Ecosystem Authoritative Backend API',
+      service: 'M2 Master Ecosystem Solutions Authoritative Backend API',
       apiVersion: 'v1.0.0-CMD-M2-MASTER-API-003',
       status: isHealthy ? 'HEALTHY' : 'DEGRADED',
       environment: env.nodeEnv,

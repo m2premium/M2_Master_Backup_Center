@@ -440,11 +440,16 @@ async function startServer() {
   const isCloudRunManaged = Boolean(
     process.env.K_SERVICE || process.env.K_REVISION || process.env.CLOUD_RUN_JOB
   );
-  if (isCloudRunManaged && !process.env.M2_EFS_FILE_SYSTEM_ID?.trim()) {
-    process.env.M2_CLOUD_RUN_RUNTIME = 'true';
-    if (!process.env.M2_REQUIRE_EFS_MOUNT) {
-      process.env.M2_REQUIRE_EFS_MOUNT = 'false';
+  const rawEfsId = process.env.M2_EFS_FILE_SYSTEM_ID?.trim() || '';
+  const hasValidEfsId = /^fs-[0-9a-f]{8,}$/i.test(rawEfsId);
+  if (isCloudRunManaged && !hasValidEfsId) {
+    if (rawEfsId) {
+      console.warn(
+        '[M2-Master Kernel] Ignoring non-EFS M2_EFS_FILE_SYSTEM_ID value on managed Cloud Run runtime; expected fs-<hex>.'
+      );
     }
+    process.env.M2_CLOUD_RUN_RUNTIME = 'true';
+    process.env.M2_REQUIRE_EFS_MOUNT = 'false';
 
     const explicitVaultDir =
       process.env.M2_VAULT_DIR?.trim() || process.env.M2_MASTER_DATA_DIR?.trim() || '';
@@ -508,7 +513,18 @@ async function startServer() {
     };
 
     if (!hasExplicitMasterKey) {
-      process.env.M2_VAULT_MASTER_KEY = loadOrCreateRuntimeKey(masterKeyFileName);
+      const legacyDevKeyPath = path.join(resolvedCloudRunVaultDir, '.dev_master_vault.key');
+      let reusedLegacyDevKey: string | null = null;
+      try {
+        if (fs.existsSync(legacyDevKeyPath)) {
+          const existingDevKey = fs.readFileSync(legacyDevKeyPath, 'utf8').trim();
+          if (existingDevKey.length >= 32) {
+            reusedLegacyDevKey = existingDevKey;
+          }
+        }
+      } catch {}
+      process.env.M2_VAULT_MASTER_KEY =
+        reusedLegacyDevKey || loadOrCreateRuntimeKey(masterKeyFileName);
     }
     if (
       !process.env.M2_MASTER_API_SIGNING_SECRET?.trim() ||
@@ -542,8 +558,13 @@ async function startServer() {
 
   const app = express();
   app.set('trust proxy', 1);
-  const parsedPort = process.env.PORT ? parseInt(process.env.PORT, 10) : 3000;
-  const PORT = Number.isFinite(parsedPort) && parsedPort > 0 && parsedPort <= 65535 ? parsedPort : 3000;
+  const defaultPort = process.env.NODE_ENV === 'production' ? 8080 : 3000;
+  const parsedPort = process.env.PORT ? Number.parseInt(process.env.PORT, 10) : defaultPort;
+  const PORT =
+    Number.isFinite(parsedPort) && parsedPort > 0 && parsedPort <= 65535
+      ? parsedPort
+      : defaultPort;
+  let appReady = false;
 
   app.use(express.json());
 
@@ -665,6 +686,22 @@ async function startServer() {
   }
 
   // --- API ROUTES ---
+
+  // Lightweight Cloud Run liveness/readiness endpoint (zero secrets or internal diagnostics)
+  app.get('/health', (_req, res) => {
+    if (!appReady) {
+      return res.status(503).json({
+        status: 'starting',
+        service: 'm2-master-ecosystem-solutions',
+        ready: false,
+      });
+    }
+    return res.status(200).json({
+      status: 'ok',
+      service: 'm2-master-ecosystem-solutions',
+      ready: true,
+    });
+  });
 
   // Health & Kernel Telemetry
   app.get('/api/health', (req, res) => {
@@ -7980,7 +8017,8 @@ Return a JSON object:
   }
 
   let activeServer = app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Server started on port ${PORT}.`);
+    appReady = true;
+    console.log(`M2 Master listening on port ${PORT} (0.0.0.0).`);
     console.log(`[M2-Master Kernel] Server running on http://0.0.0.0:${PORT}`);
   });
 
@@ -7992,7 +8030,8 @@ Return a JSON object:
         const fallbackPort = PORT === 8080 ? 8099 : PORT + 1;
         console.warn(`[M2-Master Kernel] Port ${PORT} is in use (e.g. by container reverse proxy/nginx). Binding to fallback port ${fallbackPort}...`);
         const fallbackServer = app.listen(fallbackPort, '0.0.0.0', () => {
-          console.log(`Server started on port ${fallbackPort}.`);
+          appReady = true;
+          console.log(`M2 Master listening on port ${fallbackPort} (0.0.0.0).`);
           console.log(`[M2-Master Kernel] Server running on http://0.0.0.0:${fallbackPort}`);
         });
         fallbackServer.on('error', (fallbackErr) => {
@@ -8042,4 +8081,19 @@ Return a JSON object:
   });
 }
 
-startServer();
+process.on('unhandledRejection', (reason) => {
+  const message = reason instanceof Error ? reason.message : String(reason);
+  console.error('[M2-Master Kernel] Unhandled promise rejection:', message);
+});
+
+process.on('uncaughtException', (err) => {
+  console.error('[M2-Master Kernel] Uncaught exception:', err?.message || err);
+  if (process.env.NODE_ENV === 'production') {
+    process.exit(1);
+  }
+});
+
+startServer().catch((err) => {
+  console.error('[M2-Master Kernel] Fatal error during server startup:', err?.message || err);
+  process.exit(1);
+});

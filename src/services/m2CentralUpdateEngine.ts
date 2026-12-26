@@ -220,6 +220,9 @@ export class M2CentralUpdateEngine {
     this.periodicCheckTimer = setInterval(() => {
       this.runAutomatedUpdateCheck('PERIODIC');
     }, intervalMs);
+    if (typeof (this.periodicCheckTimer as any)?.unref === 'function') {
+      (this.periodicCheckTimer as any).unref();
+    }
   }
 
   public stopPeriodicCheckSchedule(): void {

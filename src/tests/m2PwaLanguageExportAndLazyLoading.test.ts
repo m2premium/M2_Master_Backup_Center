@@ -27,7 +27,7 @@ const viteCfg = fs.readFileSync(path.resolve(root, 'vite.config.ts'), 'utf8');
 assert.ok(viteCfg.includes('VitePWA('), 'vite.config.ts must configure VitePWA');
 assert.ok(viteCfg.includes("short_name: 'M2 Master'"), 'Manifest short_name must be <= 12 chars');
 assert.ok(viteCfg.includes("purpose: 'maskable'"), 'Manifest must separate maskable icon');
-assert.ok(viteCfg.includes('devOptions:') && viteCfg.includes('enabled: true'), 'devOptions.enabled must be true');
+assert.ok(viteCfg.includes('devOptions:') && viteCfg.includes('enabled: false'), 'devOptions.enabled must be false in dev preview');
 
 const indexHtml = fs.readFileSync(path.resolve(root, 'index.html'), 'utf8');
 assert.ok(indexHtml.includes('apple-touch-icon.png'), 'index.html must reference PNG apple-touch-icon');
@@ -36,6 +36,7 @@ assert.ok(indexHtml.includes('twitter:card'), 'index.html must include Twitter c
 
 const mainTsx = fs.readFileSync(path.resolve(root, 'src/main.tsx'), 'utf8');
 assert.ok(mainTsx.includes("virtual:pwa-register"), 'main.tsx must register PWA service worker');
+assert.ok(mainTsx.includes('import.meta.env.PROD'), 'main.tsx must guard SW registration to production builds');
 console.log('✓ Test 1 PASS: PWA manifest, PNG icons, SEO metadata, and SW registration verified');
 
 // 2. Bilingual Language Engine (EN <-> HA)

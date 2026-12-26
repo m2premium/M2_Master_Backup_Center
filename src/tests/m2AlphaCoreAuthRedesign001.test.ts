@@ -72,7 +72,7 @@ function run(): void {
 
     const view = read('src/components/auth/alphaCore/M2AlphaCoreAuthView.tsx');
     assert.match(view, /Welcome Back/);
-    assert.match(view, /Sign in to your M2 Master Ecosystem account/);
+    assert.match(view, /Sign in to your M2 Master Ecosystem Solutions account/);
     assert.match(view, /SIGN IN/);
   });
 

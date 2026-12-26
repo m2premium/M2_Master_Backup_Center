@@ -53,11 +53,8 @@ const EXTERNAL_PACKAGE_ALLOWLIST = new Set<string>([
 
 // Known real module / service ID aliases in existing codebase metadata (detected honestly, never fabricated)
 const KNOWN_ALIAS_TARGETS: Record<string, string> = {
-  'mod-browser': 'M2-BROWSER',
-  'mod-crashed-centre': 'M2-CRASHED-CENTRE',
-  'm2-crashed-centre': 'MOD-M2-CRASHED-CENTRE',
-  'mod-m2-cyber': 'MOD-M2-CYBERSECURITY',
-  'mod-sec': 'MOD-M2-CYBERSECURITY',
+  'mod-crashed-centre': 'MOD-CRASHED-CENTRE',
+  'm2-crashed-centre': 'MOD-CRASHED-CENTRE',
   'km-001-core-kernel': 'KM-001',
   'km-007-fault-sentinel': 'KM-007',
   'm2cardactionsservice': 'SRV-VISIBILITY-ENGINE',
@@ -65,7 +62,6 @@ const KNOWN_ALIAS_TARGETS: Record<string, string> = {
   'm2centralupdateengine': 'SRV-CENTRAL-UPDATE',
   'm2offlinesyncservice': 'SRV-OFFLINE-SYNC',
   'm2crashedcentreservice': 'SRV-CRASHED-CENTRE',
-  'm2cybersecurityservice': 'SRV-CYBERSECURITY',
   'm2visibilityengine': 'SRV-VISIBILITY-ENGINE',
   'm2authoritativemoduleregistryservice': 'LAYER-2-REGISTRIES',
   'm2globalcommchannel': 'MOD-007',
@@ -75,7 +71,6 @@ const KNOWN_ALIAS_TARGETS: Record<string, string> = {
   'm2secretvault': 'KM-009',
   'initial_cve_policies': 'REG-016',
   'reg-006-health-ai': 'REG-006',
-  'm2healthservice': 'MOD-M2-HEALTH-AI',
   'm2neuralintelligenceengine': 'MOD-M2-NIE',
   'm2workflowplanner': 'MOD-M2-WORKFLOW',
   'm2parentnavigationservice': 'REG-002',

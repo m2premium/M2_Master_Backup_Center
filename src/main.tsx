@@ -15,20 +15,34 @@ initLiquidButton3DEngine();
 // Initialize shared PWA Install & Update Center listeners
 m2AppInstallAndUpdateService.initBrowserListeners();
 
-// Register Progressive Web App Service Worker with safe prompt-based updates (never interrupts unsaved work)
+// Register Progressive Web App Service Worker ONLY in production builds.
+// In dev preview, disable SW caching and clean up any stale dev SW registrations/caches.
 if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
-  try {
-    const updateSW = registerSW({
-      immediate: true,
-      onNeedRefresh() {
-        m2AppInstallAndUpdateService.notifyServiceWorkerUpdateAvailable();
-      },
-      onOfflineReady() {
-        m2AppInstallAndUpdateService.notifyOfflineReady();
-      },
-    });
-    m2AppInstallAndUpdateService.setServiceWorkerUpdater(updateSW);
-  } catch {}
+  if (import.meta.env.PROD) {
+    try {
+      const updateSW = registerSW({
+        immediate: true,
+        onNeedRefresh() {
+          m2AppInstallAndUpdateService.notifyServiceWorkerUpdateAvailable();
+        },
+        onOfflineReady() {
+          m2AppInstallAndUpdateService.notifyOfflineReady();
+        },
+      });
+      m2AppInstallAndUpdateService.setServiceWorkerUpdater(updateSW);
+    } catch {}
+  } else {
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => Promise.all(regs.map((r) => r.unregister())))
+      .catch(() => {});
+    if ('caches' in window) {
+      caches
+        .keys()
+        .then((keys) => Promise.all(keys.map((k) => caches.delete(k))))
+        .catch(() => {});
+    }
+  }
 }
 
 createRoot(document.getElementById('root')!).render(

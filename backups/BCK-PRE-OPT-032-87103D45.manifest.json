@@ -1,0 +1,394 @@
+{
+  "backupId": "BCK-PRE-OPT-032-87103D45",
+  "command": "M2-LIGHTWEIGHT-OPTIMIZATION-032",
+  "createdAt": "2026-12-24T03:20:09.073Z",
+  "projectName": "m2-ai-master",
+  "productName": "M2 Master Ecosystem",
+  "projectVersion": "2.4.0",
+  "fileCount": 75,
+  "verifiedFileCount": 75,
+  "archiveBytes": 581067,
+  "archiveSha256": "5fc383350017d539e591deb4fde2ac583c52e2dcdc0cfa0ddca7e237bfe8cafa",
+  "verified": true,
+  "preservedPriorBackups": {
+    "cmd028": true,
+    "cmd030": true
+  },
+  "files": [
+    {
+      "path": "package.json",
+      "bytes": 2446,
+      "sha256": "9bc4bdff66e13a0d7598f8955fb858298ad9c69ac39a555f7dec7e60536ce530"
+    },
+    {
+      "path": "vite.config.ts",
+      "bytes": 4065,
+      "sha256": "06d2ac56c90ac8151baa12dd561a9693e17a4a77a78897d8e6ea2911f8a54241"
+    },
+    {
+      "path": "tsconfig.json",
+      "bytes": 559,
+      "sha256": "e87b84363bbe56c8e79d40bff906fd2f8a16eb7ed4ebce37c126816aad82f08a"
+    },
+    {
+      "path": "server.ts",
+      "bytes": 309264,
+      "sha256": "5cd75db5a55dc5087de3d04122ca17282fe4f99cea8a959546f432607ee60743"
+    },
+    {
+      "path": "src/App.tsx",
+      "bytes": 219576,
+      "sha256": "d9293e8a694fe360ced628f4efcc54b9b55c341e12191a92e9c39aa2e868056e"
+    },
+    {
+      "path": "src/services/m2ModuleCompatibilityAdaptationLayer.ts",
+      "bytes": 10742,
+      "sha256": "0738b1706adf79e87653c0f66feb1924e3f2bfe8526a1be5030d90e17f2584ca"
+    },
+    {
+      "path": "src/services/m2GlobalScrollArchitecturePolicy.ts",
+      "bytes": 4765,
+      "sha256": "f05f7426e4460fee3cf1195b12404b32ce4d957d2e0de2806a09cbcd1b29e17d"
+    },
+    {
+      "path": "src/services/m2ExternalAppService.ts",
+      "bytes": 7429,
+      "sha256": "74441a5d51a69b40265af2423e8827e4a548ae2e71aa237c30fb3b6d2b9035d3"
+    },
+    {
+      "path": "src/services/m2AuthoritativeModuleRegistryService.ts",
+      "bytes": 249322,
+      "sha256": "d2889f7a6502cbbc6f0b51d431cee04740f879c9f857593d66a75f19e5848610"
+    },
+    {
+      "path": "src/services/m2SystemDiscoveryService.ts",
+      "bytes": 99864,
+      "sha256": "3f7c4ac4c72bd5e697db07428194a4955482cb5c941ce7334db1b76e56048de1"
+    },
+    {
+      "path": "src/services/m2CentralUpdateEngine.ts",
+      "bytes": 32229,
+      "sha256": "2438174a7c58bb206e499c063fd11b0d4889706401f7c9c33c6b09a16c17fc91"
+    },
+    {
+      "path": "src/services/m2OfflineSyncService.ts",
+      "bytes": 16758,
+      "sha256": "f793b9d90e9fd126b5784fae2ba1fcab514ee5da2deb00a4a615d6304f7950b1"
+    },
+    {
+      "path": "src/services/m2SyncLayerService.ts",
+      "bytes": 16755,
+      "sha256": "02834434a69171eeb1e245c9749481cc64ff3bff8b382fe09fa199828a1fa161"
+    },
+    {
+      "path": "src/services/m2SocialAuthService.ts",
+      "bytes": 28956,
+      "sha256": "4fb373c2d2987cf1fe06474356240f00ef5a670dd77712f3e36ccba22f5a0a74"
+    },
+    {
+      "path": "src/services/m2ModuleChildTrackerService.ts",
+      "bytes": 22473,
+      "sha256": "165a4f7b3eb0d3bf3626027e04172732b63ac4bc51ebbcf7c1c112fee964d110"
+    },
+    {
+      "path": "src/services/m2AlphaService.ts",
+      "bytes": 144187,
+      "sha256": "bbf2bf4819f40605c543d1b261eacda98517e30b3e144effd616eee13270886e"
+    },
+    {
+      "path": "src/services/m2ChildTrackingAppGenerator.ts",
+      "bytes": 34138,
+      "sha256": "434add458fd131b357f74d2d57f7a8fcdb12525fdd7917de1dfcfd44c2409683"
+    },
+    {
+      "path": "src/services/m2PeerModuleBridgeService.ts",
+      "bytes": 18008,
+      "sha256": "ac5eae606e5fa35ed33554b577066fbca1366921a62c19cfe87412a07fcc6c00"
+    },
+    {
+      "path": "src/server/m2AutonomousGovernanceEngine.ts",
+      "bytes": 58425,
+      "sha256": "6468fd2b068029041902ff9789fa25a5489adfa80870bde4dc7f36bbc2993772"
+    },
+    {
+      "path": "src/server/m2CrashAlphaRecoveryEngine.ts",
+      "bytes": 93267,
+      "sha256": "7bdb622e2016a10a1bef3e9c21917acd8b64b5b7aeb1817a27bc1da1e26d34ac"
+    },
+    {
+      "path": "src/server/m2ChildTrackingRouter.ts",
+      "bytes": 72006,
+      "sha256": "15411624a6bab669e709287a56452c44c64124214bf6e098fb1679f1df92f937"
+    },
+    {
+      "path": "src/data/authoritativeModuleMetadata.ts",
+      "bytes": 29066,
+      "sha256": "936af3557087c1fd3eb4de27c87ece3c5d54ded141041379801a58300b028bf0"
+    },
+    {
+      "path": "src/data/parentChildAppRegistryData.ts",
+      "bytes": 33278,
+      "sha256": "d1a3c6e474527a1b2fc7dbb372906cef05bdf94a538aebcbd13dbbb56ca04fa4"
+    },
+    {
+      "path": "src/services/m2VisibilityEngine.ts",
+      "bytes": 57517,
+      "sha256": "92cc54c10338255541a7351d78606fc1bb46bc1b856241c63e37d51c5a66f7b0"
+    },
+    {
+      "path": "src/services/api/discovery/m2UniversalApiDiscoveryService.ts",
+      "bytes": 18046,
+      "sha256": "67e029016885b5556766a4ec2a268afaf1316c8aa457e2cf4c7de2794ea8ad9b"
+    },
+    {
+      "path": "src/services/api/discovery/m2UniversalApiDiscoveryVerificationSuite.ts",
+      "bytes": 28257,
+      "sha256": "64dbfd7a29712ee181f4fb626eb3b2f6ba3725d7e21a3883707cbe32d4edd886"
+    },
+    {
+      "path": "src/services/api/discovery/m2UniversalApiOnboardingOrchestrator.ts",
+      "bytes": 27379,
+      "sha256": "4d61701cbe9ec01f2e3633665e5e42b95d190a58eb173c6c07d20a30920dd79b"
+    },
+    {
+      "path": "src/services/api/discovery/m2UniversalApiProviderSelector.ts",
+      "bytes": 5580,
+      "sha256": "b1027c7356b6aee01ca02d4b2c3dd8b7f838ddce04e7e267f0c98655ee649e1a"
+    },
+    {
+      "path": "src/services/api/discovery/m2UniversalApiSecurityEngine.ts",
+      "bytes": 5410,
+      "sha256": "076ead8256d8c7481927c0c66842145027e0f7a6637d7dc155606bfa79b0b7ee"
+    },
+    {
+      "path": "src/services/api/discovery/m2UniversalApiVerificationEngine.ts",
+      "bytes": 9147,
+      "sha256": "6f7fc009917013154ec262ab4ad3e3a6d7eee0446f009ea0d4b837e629245f6e"
+    },
+    {
+      "path": "src/services/api/m2ApiAuditAndTelemetryLedger.ts",
+      "bytes": 4843,
+      "sha256": "30372f5ed6d95a77bf74fe992da8204c766b5e3eb0acd80c82085eb7be95370b"
+    },
+    {
+      "path": "src/services/api/m2ApiOfflineQueueManager.ts",
+      "bytes": 5962,
+      "sha256": "47bb3ed7402cac160e5e3687d3fe7e44f228a55c13b9f35544242e226dc74993"
+    },
+    {
+      "path": "src/services/api/m2ApiProtocolAdapters.ts",
+      "bytes": 9440,
+      "sha256": "72afe63cf2b85ce5c4f10181398c2516754a130aedbf934c4d3594b49a81f7d1"
+    },
+    {
+      "path": "src/services/api/m2ApiRegistryVault.ts",
+      "bytes": 21349,
+      "sha256": "70ce72645b46a6819c58dd3947412c12df1b34bd6a02cd58c924ffe36da3c59f"
+    },
+    {
+      "path": "src/services/api/m2ApiReliabilityAndCircuitBreaker.ts",
+      "bytes": 6694,
+      "sha256": "2ce4469638dfa99fa6e12d6d09490f1a6b0c827347bd065a3a39f4cf9b724724"
+    },
+    {
+      "path": "src/services/api/m2ApiSecurityAndPolicyGate.ts",
+      "bytes": 6755,
+      "sha256": "fe5e6c1474478973db6df32c025bcfd96ca0f96dd884a5bdd248d7f746cdd9d4"
+    },
+    {
+      "path": "src/services/api/m2IntelligentApiRouter.ts",
+      "bytes": 4853,
+      "sha256": "cb606f6047c1090fc9f481d55b6a6c3f9d2bddd1afc0bed0c46a5150a702e115"
+    },
+    {
+      "path": "src/services/api/m2UniversalApiEngineVerification.ts",
+      "bytes": 18439,
+      "sha256": "e7d695e984bfa887e2f44b844b6ca48303f701e5cef8d3a47849eb7213776498"
+    },
+    {
+      "path": "src/services/api-os/index.ts",
+      "bytes": 4381,
+      "sha256": "19fe05f35d2be0693b75a558f2dca9911dde5024bca947c3bcd89b2b3abf6174"
+    },
+    {
+      "path": "src/services/api-os/m2AllocationGuard.ts",
+      "bytes": 10102,
+      "sha256": "37bc20f5a05a498b0d47e5f064ee194c6fad8f812e7d78607e83d4905aea574d"
+    },
+    {
+      "path": "src/services/api-os/m2AllocationGuardVerificationSuite.ts",
+      "bytes": 22260,
+      "sha256": "b838693e6f3d29bccde2eb9f636052546e3e01629d694f9a24e112c9816dbda5"
+    },
+    {
+      "path": "src/services/api-os/m2ApiAllocationRegistry.ts",
+      "bytes": 69472,
+      "sha256": "33b5831431ee3ba9454b75df3250286cec9b2eea8152a76061fafd3b8a46391d"
+    },
+    {
+      "path": "src/services/api-os/m2ApiAuditLayer.ts",
+      "bytes": 5031,
+      "sha256": "7daf1432c2846f4cc27169ea11a8131768a31ca3e0d2414edbde4d9aa33284a5"
+    },
+    {
+      "path": "src/services/api-os/m2ApiAuthHooks.ts",
+      "bytes": 4113,
+      "sha256": "fd1c3766b4bed8be0be2f8a090bb052a11a4e9605f6eec1c8d82e24531540c71"
+    },
+    {
+      "path": "src/services/api-os/m2ApiCacheLayer.ts",
+      "bytes": 4502,
+      "sha256": "c32e26108e8b8e63bb8bf350a0e99c53a8d0110c042318667154c3b2b30f28b9"
+    },
+    {
+      "path": "src/services/api-os/m2ApiDiscoveryVerificationFramework.ts",
+      "bytes": 14148,
+      "sha256": "cd2ec2660cccd410388845db1153623f14b72e7178542995e6d609dba1a8e696"
+    },
+    {
+      "path": "src/services/api-os/m2ApiHealthMonitor.ts",
+      "bytes": 5645,
+      "sha256": "ee59e86a27798fd1ce07b8834e86e9d7d57ee558464306bf8cbbbee27fcec9b4"
+    },
+    {
+      "path": "src/services/api-os/m2ApiKernel.ts",
+      "bytes": 15614,
+      "sha256": "e1585cd5c14adfdbd3d820ae2d1c3e4a8dad8512bd6d7c364461428ff600f641"
+    },
+    {
+      "path": "src/services/api-os/m2ApiLifecycleManager.ts",
+      "bytes": 2466,
+      "sha256": "4f70329bd769f20ce27c3f5ffea4cbeeac7615e4c14d5dec355dc144663daf07"
+    },
+    {
+      "path": "src/services/api-os/m2ApiOsClient.ts",
+      "bytes": 12009,
+      "sha256": "dd0890fb776438591a868ce9866681061d5ce60a4b91c9cebfd98b97ef359497"
+    },
+    {
+      "path": "src/services/api-os/m2ApiOsFullVerificationSuite.ts",
+      "bytes": 43027,
+      "sha256": "82a79f06b5996e3e30ed5d6930ad2d146b87b674b630d48f6c34b426853e075a"
+    },
+    {
+      "path": "src/services/api-os/m2ApiOsPhase10HardeningEngine.ts",
+      "bytes": 64907,
+      "sha256": "aa4ada61d7c992584611d966b888a844c0c059c8b2ebf15f38c2687459173df7"
+    },
+    {
+      "path": "src/services/api-os/m2ApiOsPhase11FreezeEngine.ts",
+      "bytes": 27962,
+      "sha256": "6dab25d9b8f87c1c69dbd4b053704590bd312a7fb50fc34da45920b82be83edd"
+    },
+    {
+      "path": "src/services/api-os/m2ApiOsPhase9VerificationEngine.ts",
+      "bytes": 83260,
+      "sha256": "3e25c9e5541daa94ec7e5a5dc222775c84f0ccf1c9d092aeff515e7e52069ce5"
+    },
+    {
+      "path": "src/services/api-os/m2ApiRegistry.ts",
+      "bytes": 1562,
+      "sha256": "37e845d20c84b2dc98c883c2dfd6a16e28cd88044138779f55183e96d7e31555"
+    },
+    {
+      "path": "src/services/api-os/m2ApiVersionManager.ts",
+      "bytes": 2600,
+      "sha256": "38dd8ff080ca915a28610213843a082e7b00ecb6e38c68b05cd9ae0e8b8ec5d8"
+    },
+    {
+      "path": "src/services/api-os/m2CapabilityRegistry.ts",
+      "bytes": 30463,
+      "sha256": "840871cca3e7b0e1930f5ff287c2e0f677ea75ebb7bb3862395bc00fbefeede4"
+    },
+    {
+      "path": "src/services/api-os/m2CredentialVaultHook.ts",
+      "bytes": 3202,
+      "sha256": "afebedbbe1f64354d75e884ff5aaaf3b3eaf05d78bcbac1294903fca9b932547"
+    },
+    {
+      "path": "src/services/api-os/m2ModuleAccessGateway.ts",
+      "bytes": 3972,
+      "sha256": "5934da0230425f289f1c714d1abba56865c8d6a270321346b1ebf7eaa3749557"
+    },
+    {
+      "path": "src/services/api-os/m2ModuleCapabilityVerifier.ts",
+      "bytes": 37013,
+      "sha256": "a345fcab65aff3dfb62a7f22ce8bf15ae544957335a67e0ed95820f6047a5169"
+    },
+    {
+      "path": "src/services/api-os/m2MultiProviderOnboardingEngine.ts",
+      "bytes": 9335,
+      "sha256": "5428b1de23f9b1550aa2f5f64150d2d8a72d2687e1b48e73aac24b067e9733ce"
+    },
+    {
+      "path": "src/services/api-os/m2MultiProviderRegistry.ts",
+      "bytes": 23891,
+      "sha256": "209d28a271b988423bc14beff200e4e4a0c1041350be98555e94906e7061b7ca"
+    },
+    {
+      "path": "src/services/api-os/m2ProviderAdapterInterface.ts",
+      "bytes": 6630,
+      "sha256": "443df5ed6e4fa68297d85ca7e34ea6bc411d20c45df9b6389a76d889c68e78e8"
+    },
+    {
+      "path": "src/services/api-os/m2ProviderFailoverManager.ts",
+      "bytes": 4104,
+      "sha256": "b7718745643222ed9e142675aedf3b50b188a8f3f1645b1b25d69f3cd0112027"
+    },
+    {
+      "path": "src/services/api-os/m2ProviderRegistry.ts",
+      "bytes": 21220,
+      "sha256": "ea052b247b9f14c18354f2e0b6ab75ea28c83134d9350792f96e0c3d28701c4b"
+    },
+    {
+      "path": "src/services/api-os/m2RateLimitCoordinationLayer.ts",
+      "bytes": 5439,
+      "sha256": "5c9f31eeaa99334498f5d74c39f9c133aed6a2fd04895a83f08efc55183746f3"
+    },
+    {
+      "path": "src/services/api-os/m2ResponseNormalizationEngine.ts",
+      "bytes": 10737,
+      "sha256": "c860bf7eb45f2ecd2f794fb69a8a6d9536221aad1bab6c0ffc83c6eed97f9287"
+    },
+    {
+      "path": "src/services/api-os/m2UniversalModuleIntegrationEngine.ts",
+      "bytes": 28357,
+      "sha256": "43448152f923b6ce3d995d5d4acc9b6b2973d093b600af327deec990957f6a00"
+    },
+    {
+      "path": "src/services/api-os/m2UniversalMultiProviderSelector.ts",
+      "bytes": 12247,
+      "sha256": "de3c8083cf4fc1be8ea2f36ee80d395117496ced56d1988cf03c6cede93fa48e"
+    },
+    {
+      "path": "src/services/api-os/m2UniversalMultiProviderVerificationSuite.ts",
+      "bytes": 14551,
+      "sha256": "e1310903d8e326e17c1e05c6ee75c441272adff7d29820ce4fdce19af1931ad6"
+    },
+    {
+      "path": "src/services/api-os/osiris/m2OsirisAdapter.ts",
+      "bytes": 14125,
+      "sha256": "2935f3a883041e2fcd9a0f4f69d024df2e426d503eed284ef601fee42318ef4e"
+    },
+    {
+      "path": "src/services/api-os/osiris/m2OsirisAllocationExecutionEngine.ts",
+      "bytes": 40579,
+      "sha256": "910e9f7a8b008d76f25fcea508b6a446e99f99be2c6462682cddcb1e52cd4e0f"
+    },
+    {
+      "path": "src/services/api-os/osiris/m2OsirisIntegrationEngine.ts",
+      "bytes": 31420,
+      "sha256": "ff328e1fd13a4742d5f848017deb71d1ef97665f51ab3c8ca5707bf516450a6f"
+    },
+    {
+      "path": "src/services/api-os/osiris/m2OsirisNormalizationEngine.ts",
+      "bytes": 18510,
+      "sha256": "bd78a34d991f24f66b4d4eeb66b9623030e6f969845b72593b2fcc508a703711"
+    },
+    {
+      "path": "src/services/api-os/osiris/m2OsirisVerificationSuite.ts",
+      "bytes": 18200,
+      "sha256": "74938c97b90ee63800968c83508e0861793148430dac07b0e5db94c884dd906b"
+    }
+  ]
+}

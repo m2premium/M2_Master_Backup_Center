@@ -472,6 +472,9 @@ class M2ModuleChildTrackerService {
         }
       }
     }, 30000);
+    if (typeof (this.heartbeatTimer as any)?.unref === 'function') {
+      (this.heartbeatTimer as any).unref();
+    }
   }
 
   // 8. 5-Hour Telemetry Schedule
@@ -481,6 +484,20 @@ class M2ModuleChildTrackerService {
     this.telemetryTimer = setInterval(() => {
       this.sendTelemetryReport();
     }, ms);
+    if (typeof (this.telemetryTimer as any)?.unref === 'function') {
+      (this.telemetryTimer as any).unref();
+    }
+  }
+
+  public stopBackgroundTimers() {
+    if (this.heartbeatTimer) {
+      clearInterval(this.heartbeatTimer);
+      this.heartbeatTimer = null;
+    }
+    if (this.telemetryTimer) {
+      clearInterval(this.telemetryTimer);
+      this.telemetryTimer = null;
+    }
   }
 
   // 9. COMMAND RECEIVER & STRICT ALLOWLIST ENFORCEMENT

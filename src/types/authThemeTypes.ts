@@ -1,6 +1,11 @@
 import React from 'react';
 
-export type AuthThemeId = 'THEME_ORIGINAL_TEAL' | 'THEME_MODERN_ORANGE' | 'THEME_DARK_BLUE';
+export type AuthThemeId =
+  | 'THEME_ORIGINAL_TEAL'
+  | 'THEME_MODERN_ORANGE'
+  | 'THEME_DARK_BLUE'
+  | 'THEME_PURPLE_NEXUS'
+  | 'THEME_BLUE_GALAXY';
 
 export type AuthMode = 'SIGN_IN' | 'REGISTER' | 'RESET_PASSWORD';
 
@@ -9,7 +14,7 @@ export interface AuthThemeDefinition {
   name: string;
   shortTag: string;
   badge: string;
-  themeNumber: 1 | 2 | 3;
+  themeNumber: 1 | 2 | 3 | 4 | 5;
   description: string;
   visualFeatures: string[];
   colors: {

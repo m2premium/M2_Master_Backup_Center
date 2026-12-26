@@ -23,10 +23,10 @@ export default defineConfig(() => {
         ],
         manifest: {
           id: '/',
-          name: 'M2 Master Ecosystem',
-          short_name: 'M2 Ecosystem',
+          name: 'M2 Master Ecosystem Solutions',
+          short_name: 'M2 Master',
           description:
-            'M2 Master Ecosystem — Parent Control Platform for registering, monitoring, governing, and coordinating independent M2 applications.',
+            'M2 Master Ecosystem Solutions — Parent Control Platform for registering, monitoring, governing, and coordinating independent M2 applications.',
           theme_color: '#070503',
           background_color: '#070503',
           display: 'standalone',
@@ -97,7 +97,7 @@ export default defineConfig(() => {
           ],
         },
         devOptions: {
-          enabled: true,
+          enabled: false,
           type: 'module',
         },
       }),
@@ -128,6 +128,31 @@ export default defineConfig(() => {
       ...(isHmrEnabled ? {} : { ws: false as const }),
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: isHmrDisabled ? null : {},
+    },
+    build: {
+      chunkSizeWarningLimit: 1200,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return;
+            if (id.includes('/react/') || id.includes('/react-dom/') || id.includes('/scheduler/')) {
+              return 'vendor-react';
+            }
+            if (id.includes('/motion/') || id.includes('/framer-motion/')) {
+              return 'vendor-motion';
+            }
+            if (id.includes('/lucide-react/')) {
+              return 'vendor-icons';
+            }
+            if (id.includes('/jszip/') || id.includes('/pako/')) {
+              return 'vendor-jszip';
+            }
+            if (id.includes('/@google/genai/')) {
+              return 'vendor-genai';
+            }
+          },
+        },
+      },
     },
   };
 });

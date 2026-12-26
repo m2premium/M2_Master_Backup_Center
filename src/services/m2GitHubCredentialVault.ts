@@ -128,8 +128,7 @@ export class M2GitHubCredentialVault {
 
       if (
         m2AwsSecretsManagerService.isEnabled() ||
-        process.env.M2_USE_AWS_SECRETS_MANAGER === 'true' ||
-        !!process.env.M2_AWS_SECRETS_MANAGER_NAME
+        process.env.M2_USE_AWS_SECRETS_MANAGER === 'true'
       ) {
         this.useAwsSecretsManager = true;
         this.awsSecretName = m2AwsSecretsManagerService.getSecretName();

@@ -7,6 +7,8 @@ import { m2AuthThemeService } from '../services/m2AuthThemeService';
 import { OriginalTealAuthTheme } from './auth/themes/OriginalTealAuthTheme';
 import { ModernOrangeAuthTheme } from './auth/themes/ModernOrangeAuthTheme';
 import { DarkBlueAuthTheme } from './auth/themes/DarkBlueAuthTheme';
+import { PurpleNexusAuthTheme } from './auth/themes/PurpleNexusAuthTheme';
+import { BlueGalaxyAuthTheme } from './auth/themes/BlueGalaxyAuthTheme';
 import { BACK_PRIORITY, useM2BackLayer } from '../hooks/useM2BackHandler';
 
 const REMEMBER_ME_FLAG_KEY = 'm2_remember_me';
@@ -396,7 +398,11 @@ export const EnterprisePreBootAuthenticatorGate: React.FC<EnterprisePreBootAuthe
 
   return (
     <>
-      {currentThemeId === 'THEME_MODERN_ORANGE' ? (
+      {currentThemeId === 'THEME_PURPLE_NEXUS' ? (
+        <PurpleNexusAuthTheme {...sharedProps} />
+      ) : currentThemeId === 'THEME_BLUE_GALAXY' ? (
+        <BlueGalaxyAuthTheme {...sharedProps} />
+      ) : currentThemeId === 'THEME_MODERN_ORANGE' ? (
         <ModernOrangeAuthTheme {...sharedProps} />
       ) : currentThemeId === 'THEME_DARK_BLUE' ? (
         <DarkBlueAuthTheme {...sharedProps} />

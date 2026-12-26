@@ -305,7 +305,7 @@ export class M2EcosystemService {
       actorRole: 'SYSTEM',
       action: 'ECOSYSTEM_REGISTRY_INITIALIZED',
       outcome: 'SUCCESS',
-      details: `Initialized M2 Master Ecosystem registry with ${this.apps.length} planned independent child applications.`,
+      details: `Initialized M2 Master Ecosystem Solutions registry with ${this.apps.length} planned independent child applications.`,
     });
   }
 
@@ -1109,7 +1109,7 @@ export class M2EcosystemService {
         ticketRef,
         status: 'RECEIVED',
         receivedAt: nowIso,
-        message: `Ticket ${ticketRef} received and queued in the M2 Master Ecosystem Parent Control Panel.`,
+        message: `Ticket ${ticketRef} received and queued in the M2 Master Ecosystem Solutions Parent Control Panel.`,
       },
     };
   }

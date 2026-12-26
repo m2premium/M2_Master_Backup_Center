@@ -321,6 +321,16 @@ export class M2SocialAuthService {
     this.sessionCheckTimer = setInterval(() => {
       this.checkSessionExpiration();
     }, 15000); // check every 15s
+    if (typeof (this.sessionCheckTimer as any)?.unref === 'function') {
+      (this.sessionCheckTimer as any).unref();
+    }
+  }
+
+  public stopSessionExpirationWatcher(): void {
+    if (this.sessionCheckTimer) {
+      clearInterval(this.sessionCheckTimer);
+      this.sessionCheckTimer = null;
+    }
   }
 
   public touchActivity(): void {
