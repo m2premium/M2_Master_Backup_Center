@@ -228,6 +228,156 @@ export function createM2ChildTrackingRouter(deps: M2ChildTrackingRouterDeps): ex
     });
   });
 
+  // =========================================================================
+  // DUAL APP REGISTRATION SYSTEM (MANUAL + JSON IMPORT) — /registration/*
+  // Uses true Node CSPRNG (crypto.randomBytes), SHA-256 digest & timingSafeEqual
+  // =========================================================================
+  const generateNodeOneTimeToken = () => `m2ot_${crypto.randomBytes(24).toString('hex')}`;
+  const hashNodeSha256Hex = (token: string) =>
+    crypto.createHash('sha256').update(token, 'utf8').digest('hex');
+  const timingSafeHexEqual = (expectedHex: string, actualHex: string) => {
+    if (!expectedHex || !actualHex || expectedHex.length !== actualHex.length) return false;
+    const bufA = Buffer.from(expectedHex, 'utf8');
+    const bufB = Buffer.from(actualHex, 'utf8');
+    return bufA.length === bufB.length && crypto.timingSafeEqual(bufA, bufB);
+  };
+  const resolveRequestApiBaseEndpoint = (req: Request): string => {
+    const cfg = m2UniversalChildTrackingApiProvider.getPublicDiscoveryConfig();
+    const host = req.get('host');
+    if (
+      host &&
+      (cfg.activeEndpoint.startsWith('/') || cfg.activeEndpoint.includes('m2-master.internal'))
+    ) {
+      return `${req.protocol}://${host}/api/m2-child-tracking`;
+    }
+    return cfg.activeEndpoint.replace(/\/+$/, '');
+  };
+
+  // POST /registration/validate — Validate & preview single or bulk JSON without writing
+  router.post('/registration/validate', (req, res) => {
+    const rawPayload =
+      typeof req.body?.rawJson === 'string'
+        ? req.body.rawJson
+        : req.body?.payload !== undefined
+        ? req.body.payload
+        : req.body;
+    const report = m2UniversalChildTrackingApiProvider.validateAndPreviewJsonImport(rawPayload);
+    res.status(report.syntaxValid ? 200 : 400).json({
+      success: report.syntaxValid,
+      report,
+    });
+  });
+
+  // POST /registration/manual — Single app registration through Central Registration Engine
+  router.post('/registration/manual', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const apiBaseEndpoint = resolveRequestApiBaseEndpoint(req);
+    const result = m2UniversalChildTrackingApiProvider.registerAppCentral(
+      req.body || {},
+      'MANUAL',
+      {
+        actor: ownerEmail || 'Owner Super Admin',
+        apiBaseEndpoint,
+        generateOneTimeToken: generateNodeOneTimeToken,
+        hashTokenSha256: hashNodeSha256Hex,
+      }
+    );
+    if (!result.success) {
+      return res.status(result.isDuplicate ? 409 : 400).json(result);
+    }
+    res.status(201).json(result);
+  });
+
+  // POST /registration/import — Single or bulk JSON import through Central Registration Engine
+  router.post('/registration/import', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const apiBaseEndpoint = resolveRequestApiBaseEndpoint(req);
+    const rawPayload =
+      typeof req.body?.rawJson === 'string'
+        ? req.body.rawJson
+        : req.body?.payload !== undefined
+        ? req.body.payload
+        : req.body;
+    const fileName =
+      typeof req.body?.fileName === 'string' ? req.body.fileName.slice(0, 120) : undefined;
+
+    const result = m2UniversalChildTrackingApiProvider.registerAppsBulkCentral(rawPayload, {
+      actor: ownerEmail || 'Owner Super Admin',
+      fileName,
+      apiBaseEndpoint,
+      generateOneTimeToken: generateNodeOneTimeToken,
+      hashTokenSha256: hashNodeSha256Hex,
+    });
+    if (result.syntaxError) {
+      return res.status(400).json({
+        success: false,
+        error: result.syntaxError,
+        batch: result.batch,
+        connectors: [],
+      });
+    }
+    res.status(result.success ? 201 : 409).json(result);
+  });
+
+  // POST /registration/pair — Authenticated Child App one-time token pairing exchange
+  router.post('/registration/pair', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const { appId, packageId, oneTimeAccessToken, deviceId } = req.body || {};
+    const pairResult = m2UniversalChildTrackingApiProvider.pairChildAppWithConnectorToken({
+      appId,
+      packageId,
+      oneTimeAccessToken,
+      deviceId,
+      hashTokenSha256: hashNodeSha256Hex,
+      verifyHashEqual: timingSafeHexEqual,
+    });
+    res.status(pairResult.statusCode).json(pairResult);
+  });
+
+  // POST /registration/:appId/connector/rotate — Rotate connector one-time pairing token
+  router.post('/registration/:appId/connector/rotate', requireOwnerAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const apiBaseEndpoint = resolveRequestApiBaseEndpoint(req);
+    const result = m2UniversalChildTrackingApiProvider.rotateConnectorToken(req.params.appId, {
+      actor: ownerEmail || 'Owner Super Admin',
+      apiBaseEndpoint,
+      generateOneTimeToken: generateNodeOneTimeToken,
+      hashTokenSha256: hashNodeSha256Hex,
+    });
+    if (!result.success) {
+      return res.status(404).json(result);
+    }
+    res.json(result);
+  });
+
+  // POST /registration/:appId/connector/revoke — Revoke connector token & credentials immediately
+  router.post('/registration/:appId/connector/revoke', requireOwnerAuth, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const reason =
+      typeof req.body?.reason === 'string' && req.body.reason.trim()
+        ? req.body.reason.trim().slice(0, 240)
+        : 'Revoked by administrator';
+    const result = m2UniversalChildTrackingApiProvider.revokeConnectorToken(
+      req.params.appId,
+      ownerEmail || 'Owner Super Admin',
+      reason
+    );
+    if (!result.success) {
+      return res.status(404).json(result);
+    }
+    res.json(result);
+  });
+
+  // GET /registration/history — Sanitized registration audit trail & bulk import batch summaries
+  router.get('/registration/history', (req, res) => {
+    const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
+    res.json({
+      success: true,
+      history: m2UniversalChildTrackingApiProvider.getRegistrationHistory(limit),
+      batches: m2UniversalChildTrackingApiProvider.getImportBatches(25),
+    });
+  });
+
   // Helper: Enforces tenant/app isolation whenever a Child App Bearer token or explicit app scope header is presented
   const enforceChildAppScopeIfTokenPresent = (
     req: Request,

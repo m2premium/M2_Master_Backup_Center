@@ -123,6 +123,7 @@ export default defineConfig(() => {
     server: {
       host: '0.0.0.0',
       port: 3000,
+      allowedHosts: true,
       // Explicitly disable HMR & WS unless opted in so proxied previews do not emit failing WebSocket handshakes.
       hmr: isHmrEnabled ? { overlay: false } : false,
       ...(isHmrEnabled ? {} : { ws: false as const }),

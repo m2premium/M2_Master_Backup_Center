@@ -174,6 +174,118 @@ export interface RegisteredChildAppRecord {
   workspaceEnvironment?: 'Dev' | 'Test' | 'Staging' | 'Prod';
   buildStatus?: 'READY' | 'RUNNING' | 'FAILED';
   isProtectedCore?: boolean;
+  // Dual Registration Upgrade (v3) — optional backward-compatible metadata
+  registrationSource?: AppRegistrationSource;
+  category?: string;
+  owner?: string;
+  environment?: AppRegistrationEnvironment;
+  globalComm?: AppGlobalCommunicationConfig;
+  satelliteMetadata?: AppSatelliteMetadata;
+  apiConnector?: AppApiConnectorRecord;
+  registrationBatchId?: string | null;
+}
+
+export type AppRegistrationSource = 'MANUAL' | 'JSON_IMPORT';
+
+export type AppRegistrationEnvironment = 'development' | 'staging' | 'production';
+
+export type GlobalCommunicationProtocol =
+  | 'HTTPS_REST'
+  | 'WSS_SECURE'
+  | 'TLS1.3_ZTR'
+  | 'GRPC_ENCRYPTED'
+  | 'MQTT_TLS'
+  | 'SATELLITE_BUS';
+
+export interface AppGlobalCommunicationConfig {
+  protocol: GlobalCommunicationProtocol;
+  capabilities: string[];
+  channelId: string;
+  status: 'CONFIGURED' | 'ACTIVE' | 'DISCONNECTED' | 'REVOKED';
+  configuredAt: string;
+}
+
+export interface AppSatelliteMetadata {
+  status: 'CONFIGURED' | 'NOT_CONFIGURED';
+  latitude: number | null;
+  longitude: number | null;
+  registeredAt: string | null;
+  coordinateLabel: string;
+}
+
+export type ApiConnectorLifecycleStatus =
+  | 'AWAITING_PAIRING'
+  | 'ACTIVE'
+  | 'PAIRED'
+  | 'ROTATED'
+  | 'REVOKED';
+
+export interface AppApiConnectorRecord {
+  connectorId: string;
+  appRegistrationId: string;
+  apiBaseEndpoint: string;
+  tokenMask: string;
+  oneTimeTokenHashSha256: string; // Stored strictly as hash; plaintext never persisted
+  oneTimeTokenConsumed: boolean;
+  oneTimeTokenIssuedAt: string;
+  oneTimeTokenExpiresAt: string;
+  pairedAt: string | null;
+  pairedDeviceId: string | null;
+  rotationCount: number;
+  status: ApiConnectorLifecycleStatus;
+  revokedAt?: string;
+  revokedBy?: string;
+  revocationReason?: string;
+  lastRotatedAt: string;
+}
+
+export interface GeneratedApiConnectorProvisioning {
+  appRegistrationId: string;
+  apiBaseEndpoint: string;
+  oneTimeAccessToken: string; // Returned ONLY once during initial provisioning or rotation
+  tokenMask: string;
+  tokenExpiresAt: string;
+  connectorStatus: ApiConnectorLifecycleStatus;
+  jsonConfig: string;
+  javascriptSnippet: string;
+  typescriptSnippet: string;
+}
+
+export interface AppRegistrationAuditRecord {
+  id: string;
+  timestamp: string;
+  appRegistrationId: string | null;
+  appName: string;
+  packageIdentity: string;
+  registrationSource: AppRegistrationSource;
+  batchId: string | null;
+  actor: string;
+  status: 'REGISTERED' | 'FAILED' | 'DUPLICATE_SKIPPED' | 'PAIRED' | 'TOKEN_ROTATED' | 'TOKEN_REVOKED';
+  message: string;
+  errors?: string[];
+}
+
+export interface BulkImportBatchSummary {
+  batchId: string;
+  timestamp: string;
+  actor: string;
+  source: AppRegistrationSource;
+  fileName?: string;
+  totalRecords: number;
+  validRecords: number;
+  invalidRecords: number;
+  duplicateRecords: number;
+  registeredRecords: number;
+  failedRecords: number;
+  results: Array<{
+    index: number;
+    appName: string;
+    packageIdentity: string;
+    appRegistrationId: string | null;
+    status: 'REGISTERED' | 'DUPLICATE' | 'INVALID' | 'FAILED';
+    errors: string[];
+    warnings: string[];
+  }>;
 }
 
 export interface GuardianConnectionRecord {
@@ -424,6 +536,8 @@ export interface ChildTrackingInfrastructureSnapshot {
   activityLogs: ChildTrackingApiActivityLog[];
   auditLogs: ChildTrackingSecurityAuditEntry[];
   securityAlerts?: FatherTrackingSecurityAlert[];
+  registrationHistory?: AppRegistrationAuditRecord[];
+  importBatches?: BulkImportBatchSummary[];
 }
 
 export type ChildAppConnectionPhaseStatus =
@@ -542,6 +656,10 @@ export interface ChildAppMonitoringCardData {
     authStatus: ChildAppAuthStatus;
     familyScopeId: string;
     sourceType?: 'CHILD_APP' | 'MANUAL_WORKSPACE';
+    registrationSource?: AppRegistrationSource;
+    category?: string;
+    owner?: string;
+    environment?: AppRegistrationEnvironment;
   };
   location: ChildAppSatelliteLocationSummary;
   apiInfo: {
@@ -564,6 +682,17 @@ export interface ChildAppMonitoringCardData {
     guardianAuthorized: boolean;
     locationPermissionGranted: boolean;
   };
+  globalComm?: AppGlobalCommunicationConfig;
+  satellite?: AppSatelliteMetadata;
+  apiConnector?: {
+    connectorId: string;
+    status: ApiConnectorLifecycleStatus;
+    tokenMask: string;
+    oneTimeTokenConsumed: boolean;
+    pairedAt: string | null;
+    rotationCount: number;
+    lastRotatedAt: string;
+  };
 }
 
 export interface FatherTrackingMonitoringSummary {
@@ -577,6 +706,14 @@ export interface FatherTrackingMonitoringSummary {
   lastDashboardSyncAt: string;
   heartbeatIntervalMs: number;
   offlineThresholdMs: number;
+  // Dual Registration Upgrade (v3) metrics
+  manualRegistrations?: number;
+  jsonRegistrations?: number;
+  activeApps?: number;
+  inactiveApps?: number;
+  connectedApps?: number;
+  satelliteConfiguredApps?: number;
+  connectorActiveApps?: number;
 }
 
 

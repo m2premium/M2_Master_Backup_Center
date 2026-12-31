@@ -191,6 +191,16 @@ export const M2ChildAppMonitoringCard: React.FC<M2ChildAppMonitoringCardProps> =
             <span className="text-cyan-300 truncate select-all">{identity.appRegistrationId}</span>
             <span aria-hidden="true">·</span>
             <span>{identity.platform}</span>
+            <span aria-hidden="true">·</span>
+            <span
+              className={
+                identity.registrationSource === 'JSON_IMPORT'
+                  ? 'text-indigo-300 font-semibold'
+                  : 'text-slate-300'
+              }
+            >
+              {identity.registrationSource === 'JSON_IMPORT' ? 'JSON IMPORT' : 'MANUAL'}
+            </span>
           </div>
         </div>
 
@@ -220,6 +230,39 @@ export const M2ChildAppMonitoringCard: React.FC<M2ChildAppMonitoringCardProps> =
             <span className="text-slate-500 block text-[10px]">Last Online</span>
             <span className="font-mono tabular-nums text-slate-200 truncate block">
               {formatDateTime(heartbeat.lastOnlineAt)}
+            </span>
+          </div>
+          <div className="min-w-0">
+            <span className="text-slate-500 block text-[10px]">API Connector</span>
+            <span
+              className={`font-mono text-[10px] truncate block ${
+                card.apiConnector?.status === 'REVOKED'
+                  ? 'text-rose-300'
+                  : card.apiConnector?.status === 'PAIRED' || card.apiConnector?.status === 'ACTIVE'
+                  ? 'text-emerald-300'
+                  : card.apiConnector
+                  ? 'text-cyan-300'
+                  : 'text-slate-400'
+              }`}
+            >
+              {card.apiConnector ? card.apiConnector.status.replace(/_/g, ' ') : 'LEGACY'}
+            </span>
+          </div>
+          <div className="min-w-0">
+            <span className="text-slate-500 block text-[10px]">Satellite</span>
+            <span
+              className={`font-mono text-[10px] truncate block ${
+                card.satellite?.status === 'CONFIGURED' ? 'text-sky-300' : 'text-slate-500'
+              }`}
+              title={
+                card.satellite?.status === 'CONFIGURED'
+                  ? card.satellite.coordinateLabel
+                  : 'No satellite coordinates registered'
+              }
+            >
+              {card.satellite?.status === 'CONFIGURED'
+                ? card.satellite.coordinateLabel
+                : 'NOT CONFIGURED'}
             </span>
           </div>
         </div>
@@ -373,6 +416,18 @@ export const M2ChildAppMonitoringCard: React.FC<M2ChildAppMonitoringCardProps> =
                       {identity.status} · {identity.authStatus}
                     </span>
                   </div>
+                  <div>
+                    <span className="text-[10px] text-slate-500 block">Registration Source</span>
+                    <span className="font-mono text-cyan-200">
+                      {identity.registrationSource === 'JSON_IMPORT' ? 'JSON IMPORT' : 'MANUAL'}
+                    </span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-slate-500 block">Category / Owner</span>
+                    <span className="font-mono text-slate-200 break-words">
+                      {identity.category || '—'} · {identity.owner || '—'}
+                    </span>
+                  </div>
                 </div>
                 {identity.appUrl && (
                   <div className="truncate">
@@ -446,6 +501,53 @@ export const M2ChildAppMonitoringCard: React.FC<M2ChildAppMonitoringCardProps> =
                   <span className="text-[10px] text-slate-500 block">API Connection</span>
                   <span className="font-mono text-slate-200">{apiInfo.connectionStatus}</span>
                 </div>
+                {card.apiConnector && (
+                  <>
+                    <div>
+                      <span className="text-[10px] text-slate-500 block">Connector Status</span>
+                      <span className="font-mono text-cyan-200">
+                        {card.apiConnector.status.replace(/_/g, ' ')}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 block">Token Fingerprint</span>
+                      <span className="font-mono text-slate-300">
+                        {card.apiConnector.tokenMask}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 block">Pairing / Rotations</span>
+                      <span className="font-mono tabular-nums text-slate-200">
+                        {card.apiConnector.oneTimeTokenConsumed ? 'Consumed' : 'Unclaimed'} ·{' '}
+                        {card.apiConnector.rotationCount} rot
+                      </span>
+                    </div>
+                  </>
+                )}
+                {card.globalComm && (
+                  <>
+                    <div>
+                      <span className="text-[10px] text-slate-500 block">Global Comm Protocol</span>
+                      <span className="font-mono text-emerald-300">
+                        {card.globalComm.protocol}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-[10px] text-slate-500 block">Comm Status / Channel</span>
+                      <span className="font-mono text-slate-200 break-all">
+                        {card.globalComm.status} · {card.globalComm.channelId}
+                      </span>
+                    </div>
+                    <div className="col-span-2">
+                      <span className="text-[10px] text-slate-500 block">Comm Capabilities</span>
+                      <span className="font-mono text-slate-300 break-words">
+                        {card.globalComm.capabilities.length > 0
+                          ? card.globalComm.capabilities.join(', ')
+                          : 'None'}
+                      </span>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>
@@ -562,6 +664,16 @@ export const M2ChildAppMonitoringCard: React.FC<M2ChildAppMonitoringCardProps> =
                     <span className="text-[10px] text-slate-500 block">Location Sharing</span>
                     <span className="font-mono text-slate-200">
                       {location.locationSharingEnabled ? 'AUTHORIZED & ACTIVE' : 'INACTIVE'}
+                    </span>
+                  </div>
+                  <div className="col-span-2 pt-1 border-t border-slate-800/70">
+                    <span className="text-[10px] text-slate-500 block">
+                      Registered Satellite Anchor (separate from live guardian-consented GPS)
+                    </span>
+                    <span className="font-mono text-sky-300">
+                      {card.satellite?.status === 'CONFIGURED'
+                        ? `${card.satellite.coordinateLabel} (CONFIGURED)`
+                        : 'NOT CONFIGURED'}
                     </span>
                   </div>
                 </div>

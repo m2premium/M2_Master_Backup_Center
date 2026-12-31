@@ -7967,6 +7967,7 @@ Return a JSON object:
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
+        allowedHosts: true,
         hmr: isHmrEnabled ? { overlay: false } : false,
         ...(isHmrEnabled ? {} : { ws: false as const }),
       },

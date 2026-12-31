@@ -47,6 +47,7 @@ interface ScreenViewportFrameProps {
   searchResults?: AISearchResult[];
   onSelectSearchResult?: (result: AISearchResult) => void;
   onPerformAiQuery?: (query: string) => Promise<string>;
+  lockViewportDesktop?: boolean;
 }
 
 type DevicePresetKey = 'IPHONE_STD' | 'IPHONE_MAX' | 'IPAD_AIR' | 'IPAD_PRO' | 'MACBOOK' | 'DESKTOP_FHD' | 'ULTRAWIDE_4K' | 'FLUID';
@@ -151,6 +152,7 @@ export const ScreenViewportFrame: React.FC<ScreenViewportFrameProps> = ({
   searchResults = [],
   onSelectSearchResult,
   onPerformAiQuery,
+  lockViewportDesktop = false,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const shellRef = useRef<HTMLDivElement>(null);
@@ -528,6 +530,8 @@ export const ScreenViewportFrame: React.FC<ScreenViewportFrameProps> = ({
 
           <div
             className={`flex-1 overflow-x-hidden overflow-y-auto p-0 sm:p-2 relative custom-scrollbar min-w-0 w-full max-w-full ${
+              lockViewportDesktop ? 'lg:flex lg:flex-col lg:min-h-0 lg:overflow-hidden' : ''
+            } ${
               isCopper
                 ? 'bg-[#0F0705]'
                 : isAzure
@@ -545,7 +549,9 @@ export const ScreenViewportFrame: React.FC<ScreenViewportFrameProps> = ({
             <div
               ref={!isSimulatorOpen && (currentMode === 'fullscreen' || isFullscreenActive) ? shellRef : undefined}
               data-m2-scroll-mode="vertical"
-              className={`m2-module-shell w-full max-w-full min-w-0 overflow-x-hidden overflow-y-auto overscroll-y-auto custom-scrollbar px-0 py-1 sm:px-2 sm:py-2 lg:px-3 lg:py-2.5 ${getDensityClass()} ${currentSkinClass}`}
+              className={`m2-module-shell w-full max-w-full min-w-0 overflow-x-hidden overflow-y-auto overscroll-y-auto custom-scrollbar px-0 py-1 sm:px-2 sm:py-2 lg:px-3 lg:py-2.5 ${
+                lockViewportDesktop ? 'lg:flex-1 lg:min-h-0 lg:overflow-hidden lg:flex lg:flex-col' : ''
+              } ${getDensityClass()} ${currentSkinClass}`}
               style={{ zoom: zoomScale !== 100 ? `${zoomScale}%` : undefined }}
             >
               {children}
@@ -626,7 +632,9 @@ export const ScreenViewportFrame: React.FC<ScreenViewportFrameProps> = ({
         <div
           ref={shellRef}
           data-m2-scroll-mode="vertical"
-          className={`flex-1 w-full relative min-h-0 flex flex-col max-w-full min-w-0 m2-module-shell overflow-x-hidden touch-pan-y overflow-y-auto overscroll-y-auto custom-scrollbar px-0 py-0.5 sm:px-2 sm:py-2 lg:px-3 lg:py-2.5 ${getDensityClass()} ${currentSkinClass}`}
+          className={`flex-1 w-full relative min-h-0 flex flex-col max-w-full min-w-0 m2-module-shell overflow-x-hidden touch-pan-y overflow-y-auto overscroll-y-auto custom-scrollbar px-0 py-0.5 sm:px-2 sm:py-2 lg:px-3 lg:py-2.5 ${
+            lockViewportDesktop ? 'lg:h-full lg:overflow-hidden' : ''
+          } ${getDensityClass()} ${currentSkinClass}`}
           style={{
             zoom: zoomScale !== 100 ? `${zoomScale}%` : undefined,
           }}

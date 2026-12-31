@@ -38,7 +38,21 @@ import {
   RegisteredTrackingDevice,
   TrackingEndpointEnvironmentKind,
   TrackingPermissionPolicy,
+  AppApiConnectorRecord,
+  AppGlobalCommunicationConfig,
+  AppRegistrationAuditRecord,
+  AppRegistrationSource,
+  AppSatelliteMetadata,
+  BulkImportBatchSummary,
+  GeneratedApiConnectorProvisioning,
 } from '../types/m2UniversalChildTrackingTypes';
+import {
+  buildApiConnectorArtifacts,
+  DualRegistrationRawInput,
+  JsonImportValidationReport,
+  validateJsonImportPayload,
+  validateSingleRegistrationRecord,
+} from './m2DualRegistrationSchema';
 import {
   buildCanonicalTrackingContract,
   CANONICAL_TRACKING_API_VERSION,
@@ -58,6 +72,7 @@ import {
   revokeDeviceVaultSecret,
   validateTrackingEndpointSecurity,
   verifyChildAppAuthorization,
+  generateCryptographicToken,
 } from './m2UniversalChildTrackingSecurity';
 import { INITIAL_DEV_PROJECTS } from '../data/parentChildAppRegistryData';
 import type { DevProject } from '../types';
@@ -546,7 +561,7 @@ function createSeedInfrastructure(): ChildTrackingInfrastructureSnapshot {
   ];
 
   return {
-    schemaVersion: 2,
+    schemaVersion: 3,
     config: baseConfig,
     registeredApps,
     guardians,
@@ -555,6 +570,8 @@ function createSeedInfrastructure(): ChildTrackingInfrastructureSnapshot {
     activityLogs,
     auditLogs,
     securityAlerts: [],
+    registrationHistory: [],
+    importBatches: [],
   };
 }
 
@@ -577,6 +594,7 @@ export function migrateTrackingSnapshotV1ToV2(
   const migratedApps: RegisteredChildAppRecord[] = (raw.registeredApps || []).map((app: any) => ({
     ...app,
     appVersion: app.appVersion || '1.0.0',
+    registrationSource: app.registrationSource || 'MANUAL',
     connectionStatus:
       app.connectionStatus ||
       (app.status === 'ACTIVE'
@@ -634,12 +652,14 @@ export function migrateTrackingSnapshotV1ToV2(
 
   return {
     ...raw,
-    schemaVersion: 2,
-    config: nextConfig,
+    schemaVersion: 3,
+    config: { ...nextConfig, schemaVersion: 3 },
     registeredApps: migratedApps,
     guardians: migratedGuardians,
     devices: migratedDevices,
     securityAlerts: raw.securityAlerts || [],
+    registrationHistory: raw.registrationHistory || [],
+    importBatches: raw.importBatches || [],
   };
 }
 
@@ -4411,6 +4431,16 @@ export class M2UniversalChildTrackingApiProvider {
         authStatus: app.authStatus,
         familyScopeId: app.familyScopeId,
         sourceType: app.sourceType || 'CHILD_APP',
+        registrationSource: app.registrationSource || 'MANUAL',
+        category: app.category || app.workspaceAppType || 'Tracking & Child Safety',
+        owner: app.owner || 'Owner Super Admin',
+        environment:
+          app.environment ||
+          (app.workspaceEnvironment === 'Prod'
+            ? 'production'
+            : app.workspaceEnvironment === 'Staging'
+            ? 'staging'
+            : 'production'),
       },
       location,
       apiInfo: {
@@ -4428,6 +4458,28 @@ export class M2UniversalChildTrackingApiProvider {
       devicesCount: matchingDevices.length,
       authorizedDevicesCount,
       eligChecks: elig.checks,
+      globalComm: app.globalComm,
+      satellite: app.satelliteMetadata || {
+        status: location.latitude !== null && location.longitude !== null ? 'CONFIGURED' : 'NOT_CONFIGURED',
+        latitude: location.latitude,
+        longitude: location.longitude,
+        registeredAt: location.capturedAt,
+        coordinateLabel:
+          location.latitude !== null && location.longitude !== null
+            ? `${location.latitude.toFixed(4)}, ${location.longitude.toFixed(4)}`
+            : 'Not configured',
+      },
+      apiConnector: app.apiConnector
+        ? {
+            connectorId: app.apiConnector.connectorId,
+            status: app.apiConnector.status,
+            tokenMask: app.apiConnector.tokenMask,
+            oneTimeTokenConsumed: app.apiConnector.oneTimeTokenConsumed,
+            pairedAt: app.apiConnector.pairedAt,
+            rotationCount: app.apiConnector.rotationCount,
+            lastRotatedAt: app.apiConnector.lastRotatedAt,
+          }
+        : undefined,
     };
   }
 
@@ -4606,6 +4658,26 @@ export class M2UniversalChildTrackingApiProvider {
       return sortKey === 'heartbeat_asc' ? ha - hb : hb - ha;
     });
 
+    const manualRegistrations = allCards.filter(
+      (c) => (c.identity.registrationSource || 'MANUAL') === 'MANUAL'
+    ).length;
+    const jsonRegistrations = allCards.filter(
+      (c) => c.identity.registrationSource === 'JSON_IMPORT'
+    ).length;
+    const activeApps = allCards.filter((c) => c.identity.status === 'ACTIVE').length;
+    const inactiveApps = allCards.length - activeApps;
+    const connectedApps = allCards.filter(
+      (c) => c.identity.connectionStatus === 'CONNECTED'
+    ).length;
+    const satelliteConfiguredApps = allCards.filter(
+      (c) => c.satellite?.status === 'CONFIGURED' || c.location.latitude !== null
+    ).length;
+    const connectorActiveApps = allCards.filter(
+      (c) =>
+        c.apiConnector &&
+        c.apiConnector.status !== 'REVOKED'
+    ).length;
+
     return {
       summary: {
         totalRegisteredChildApps: allCards.length,
@@ -4618,6 +4690,13 @@ export class M2UniversalChildTrackingApiProvider {
         lastDashboardSyncAt: new Date(nowMs).toISOString(),
         heartbeatIntervalMs: this.snapshot.config.heartbeatIntervalMs ?? 30000,
         offlineThresholdMs: this.snapshot.config.offlineThresholdMs ?? 90000,
+        manualRegistrations,
+        jsonRegistrations,
+        activeApps,
+        inactiveApps,
+        connectedApps,
+        satelliteConfiguredApps,
+        connectorActiveApps,
       },
       apps: filtered,
     };
@@ -5134,6 +5213,783 @@ export class M2UniversalChildTrackingApiProvider {
 
   public getUnifiedPart2Apps() {
     return m2AuthoritativeModuleRegistryService.getPart2UniversalApps();
+  }
+
+  // =========================================================================
+  // DUAL APP REGISTRATION CENTRAL ENGINE (MANUAL + JSON_IMPORT) — Schema v3
+  // Single authoritative registration path for both manual form & JSON imports
+  // =========================================================================
+
+  private appendRegistrationAudit(entry: Omit<AppRegistrationAuditRecord, 'id' | 'timestamp'>): AppRegistrationAuditRecord {
+    if (!this.snapshot.registrationHistory) {
+      this.snapshot.registrationHistory = [];
+    }
+    const record: AppRegistrationAuditRecord = {
+      ...entry,
+      id: `REG-AUD-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+      timestamp: new Date().toISOString(),
+    };
+    this.snapshot.registrationHistory.unshift(record);
+    if (this.snapshot.registrationHistory.length > 500) {
+      this.snapshot.registrationHistory = this.snapshot.registrationHistory.slice(0, 500);
+    }
+    return record;
+  }
+
+  public getExistingRegistryIdentitySets(): {
+    appIds: Set<string>;
+    packageIds: Set<string>;
+  } {
+    const appIds = new Set<string>();
+    const packageIds = new Set<string>();
+
+    for (const app of this.snapshot.registeredApps) {
+      if (m2AuthoritativeModuleRegistryService.isApplicationDeleted(app.appRegistrationId)) continue;
+      appIds.add(app.appRegistrationId.trim().toUpperCase());
+      if (app.packageIdentity) {
+        packageIds.add(app.packageIdentity.trim().toLowerCase());
+      }
+    }
+
+    try {
+      for (const authApp of m2AuthoritativeModuleRegistryService.getPart2UniversalApps()) {
+        appIds.add(authApp.appId.trim().toUpperCase());
+        if (authApp.packageIdentity) {
+          packageIds.add(authApp.packageIdentity.trim().toLowerCase());
+        }
+      }
+    } catch {
+      // Safe fallback
+    }
+
+    return { appIds, packageIds };
+  }
+
+  public validateAndPreviewJsonImport(rawJsonTextOrData: string | unknown): JsonImportValidationReport {
+    const { appIds, packageIds } = this.getExistingRegistryIdentitySets();
+    return validateJsonImportPayload(rawJsonTextOrData, appIds, packageIds);
+  }
+
+  public registerAppCentral(
+    rawInput: DualRegistrationRawInput,
+    source: AppRegistrationSource,
+    options: {
+      actor?: string;
+      apiBaseEndpoint?: string;
+      batchId?: string | null;
+      generateOneTimeToken?: () => string;
+      hashTokenSha256?: (token: string) => string;
+      silentPersist?: boolean;
+    } = {}
+  ): {
+    success: boolean;
+    app?: RegisteredChildAppRecord;
+    connector?: GeneratedApiConnectorProvisioning;
+    errors?: string[];
+    warnings?: string[];
+    isDuplicate?: boolean;
+  } {
+    const actor = options.actor || 'Owner Super Admin';
+    const { appIds, packageIds } = this.getExistingRegistryIdentitySets();
+
+    const validation = validateSingleRegistrationRecord(rawInput, {
+      index: 0,
+      source,
+      existingAppIds: appIds,
+      existingPackageIds: packageIds,
+    });
+
+    if (!validation.valid || !validation.normalized) {
+      this.appendRegistrationAudit({
+        appRegistrationId: null,
+        appName: validation.preview.appName,
+        packageIdentity: validation.preview.packageId,
+        registrationSource: source,
+        batchId: options.batchId ?? null,
+        actor,
+        status: validation.isDuplicate ? 'DUPLICATE_SKIPPED' : 'FAILED',
+        message: validation.errors.join(' '),
+        errors: validation.errors,
+      });
+      if (!options.silentPersist) {
+        this.persistAndNotify();
+      }
+      return {
+        success: false,
+        errors: validation.errors,
+        warnings: validation.warnings,
+        isDuplicate: validation.isDuplicate,
+      };
+    }
+
+    const data = validation.normalized;
+    const nowIso = new Date().toISOString();
+    const seq = 1001 + this.snapshot.registeredApps.length;
+    const suffix = generateCryptographicToken('id').slice(-4).toUpperCase();
+    const appRegistrationId = data.requestedAppId || `M2-CA-${seq}-${suffix}`;
+    const apiBaseEndpoint = (
+      options.apiBaseEndpoint ||
+      this.snapshot.config.activeEndpoint ||
+      resolveDefaultTrackingApiEndpoint()
+    )
+      .trim()
+      .replace(/\/+$/, '');
+    const familyScopeId = data.familyScopeId || `FAM-${seq}`;
+
+    // Generate cryptographically random one-time pairing token (returned ONCE, stored strictly as hash)
+    const tokenFactory =
+      options.generateOneTimeToken || (() => generateCryptographicToken('m2ot'));
+    const hasher = options.hashTokenSha256 || hashCredentialSync;
+    const oneTimeAccessToken = tokenFactory();
+    const oneTimeTokenHashSha256 = hasher(oneTimeAccessToken);
+    const tokenMask =
+      oneTimeAccessToken.length > 10
+        ? `${oneTimeAccessToken.slice(0, 8)}••••••••${oneTimeAccessToken.slice(-4)}`
+        : '••••••••';
+    const tokenExpiresAt = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+
+    const issued = issueScopedAppCredentials(appRegistrationId, this.snapshot.config, 0);
+    this.ephemeralAppTokens.set(appRegistrationId, {
+      accessToken: issued.ephemeralAccessToken,
+      refreshToken: issued.ephemeralRefreshToken,
+    });
+
+    const heartbeatIntervalMs = data.heartbeatIntervalSeconds * 1000;
+    const offlineThresholdMs = Math.max(heartbeatIntervalMs * 3, 60000);
+
+    const globalComm: AppGlobalCommunicationConfig = {
+      protocol: data.globalCommProtocol,
+      capabilities: data.globalCommCapabilities,
+      channelId: `CH-${appRegistrationId}`,
+      status: 'CONFIGURED',
+      configuredAt: nowIso,
+    };
+
+    const hasCoords = data.satelliteLatitude !== null && data.satelliteLongitude !== null;
+    const satelliteMetadata: AppSatelliteMetadata = {
+      status: hasCoords ? 'CONFIGURED' : 'NOT_CONFIGURED',
+      latitude: data.satelliteLatitude,
+      longitude: data.satelliteLongitude,
+      registeredAt: hasCoords ? nowIso : null,
+      coordinateLabel: hasCoords
+        ? `${data.satelliteLatitude!.toFixed(4)}, ${data.satelliteLongitude!.toFixed(4)}`
+        : 'Not configured',
+    };
+
+    const apiConnector: AppApiConnectorRecord = {
+      connectorId: `CONN-${appRegistrationId}`,
+      appRegistrationId,
+      apiBaseEndpoint,
+      tokenMask,
+      oneTimeTokenHashSha256,
+      oneTimeTokenConsumed: false,
+      oneTimeTokenIssuedAt: nowIso,
+      oneTimeTokenExpiresAt: tokenExpiresAt,
+      pairedAt: null,
+      pairedDeviceId: null,
+      rotationCount: 0,
+      status: 'AWAITING_PAIRING',
+      lastRotatedAt: nowIso,
+    };
+
+    const newApp: RegisteredChildAppRecord = {
+      appRegistrationId,
+      appName: data.appName,
+      appVersion: data.appVersion,
+      packageIdentity: data.packageIdentity,
+      appUrl: data.appUrl,
+      description: data.description,
+      platform: data.platform,
+      classification: 'CHILD_APP',
+      status: 'ACTIVE',
+      connectionStatus: 'PENDING',
+      authStatus: 'UNVERIFIED',
+      apiEndpoint: apiBaseEndpoint,
+      connectorId: 'm2ChildTrackingConnector',
+      trackingEnabled: false,
+      identityVerified: true,
+      identityChecksumSha256: hashCredentialSync(`${data.packageIdentity}:${appRegistrationId}`),
+      familyScopeId,
+      ownerGuardianId: null,
+      credential: issued.metadata,
+      usageMetrics: {
+        totalRequests: 1,
+        successfulSyncs: 0,
+        rejectedRequests: 0,
+        lastApiCallAt: nowIso,
+      },
+      registeredAt: nowIso,
+      lastSyncedAt: null,
+      heartbeat: {
+        lastHeartbeatAt: null,
+        lastOnlineAt: null,
+        lastHandshakeAt: null,
+        lastSyncAt: null,
+        measuredLatencyMs: null,
+        heartbeatIntervalMs,
+        offlineThresholdMs,
+        consecutiveMissedHeartbeats: 0,
+        heartbeatHealth: 'UNKNOWN',
+        monitorState: 'DISCONNECTED',
+      },
+      registrationSource: source,
+      category: data.category,
+      owner: data.owner,
+      environment: data.environment,
+      globalComm,
+      satelliteMetadata,
+      apiConnector,
+      registrationBatchId: options.batchId ?? null,
+    };
+
+    this.snapshot.registeredApps.unshift(newApp);
+
+    this.recordActivity({
+      method: 'POST',
+      endpoint:
+        source === 'MANUAL'
+          ? '/api/m2-child-tracking/registration/manual'
+          : '/api/m2-child-tracking/registration/import',
+      appRegistrationId,
+      actorRole: 'OWNER_ADMIN',
+      statusCode: 201,
+      outcome: 'SUCCESS',
+      summary: `Registered "${newApp.appName}" (${appRegistrationId}) via ${source} with ${globalComm.protocol} and connector ${apiConnector.connectorId}.`,
+    });
+
+    this.recordAudit({
+      eventType: 'APP_REGISTERED',
+      actorId: actor,
+      actorRole: 'OWNER_ADMIN',
+      targetId: appRegistrationId,
+      familyScopeId,
+      severity: 'INFO',
+      outcome: 'ALLOWED',
+      details: `Dual Registration (${source}) created ${appRegistrationId} (${newApp.packageIdentity}); connector token mask ${tokenMask}; satellite=${satelliteMetadata.status}.`,
+    });
+
+    this.appendRegistrationAudit({
+      appRegistrationId,
+      appName: newApp.appName,
+      packageIdentity: newApp.packageIdentity,
+      registrationSource: source,
+      batchId: options.batchId ?? null,
+      actor,
+      status: 'REGISTERED',
+      message: `Registered via ${source}. Connector provisioned (mask ${tokenMask}).`,
+    });
+
+    try {
+      m2AuthoritativeModuleRegistryService.syncExternalOrInternalRecordFromBridge({
+        appId: appRegistrationId,
+        appName: newApp.appName,
+        packageIdentity: newApp.packageIdentity,
+        origin: 'EXTERNAL',
+        category: newApp.category || 'CHILD_APP',
+        platform: newApp.platform,
+        environment: newApp.environment || 'production',
+        currentVersion: newApp.appVersion,
+        description: newApp.description,
+        sourceModule: 'MODULE-012',
+        actor,
+        operationalPatch: {
+          connectionStatus: 'PENDING',
+          healthStatus: 'OFFLINE',
+          trackingEnabled: false,
+          externalEndpoint: apiBaseEndpoint,
+          familyScopeId,
+        },
+      });
+    } catch {
+      // Non-fatal bridge sync guard
+    }
+
+    if (!options.silentPersist) {
+      this.persistAndNotify();
+    }
+
+    const snippets = buildApiConnectorArtifacts({
+      appRegistrationId,
+      appName: newApp.appName,
+      packageIdentity: newApp.packageIdentity,
+      apiBaseEndpoint,
+      oneTimeAccessToken,
+      heartbeatIntervalSeconds: data.heartbeatIntervalSeconds,
+      globalCommProtocol: data.globalCommProtocol,
+      globalCommCapabilities: data.globalCommCapabilities,
+      environment: data.environment,
+    });
+
+    return {
+      success: true,
+      app: JSON.parse(JSON.stringify(newApp)),
+      warnings: validation.warnings,
+      connector: {
+        appRegistrationId,
+        apiBaseEndpoint,
+        oneTimeAccessToken,
+        tokenMask,
+        tokenExpiresAt,
+        connectorStatus: apiConnector.status,
+        ...snippets,
+      },
+    };
+  }
+
+  public registerAppsBulkCentral(
+    rawJsonTextOrData: string | unknown,
+    options: {
+      actor?: string;
+      fileName?: string;
+      apiBaseEndpoint?: string;
+      generateOneTimeToken?: () => string;
+      hashTokenSha256?: (token: string) => string;
+    } = {}
+  ): {
+    success: boolean;
+    batch: BulkImportBatchSummary;
+    connectors: GeneratedApiConnectorProvisioning[];
+    syntaxError?: string;
+  } {
+    const actor = options.actor || 'Owner Super Admin';
+    const batchId = `BATCH-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
+    const report = this.validateAndPreviewJsonImport(rawJsonTextOrData);
+
+    if (!report.syntaxValid) {
+      const emptyBatch: BulkImportBatchSummary = {
+        batchId,
+        timestamp: new Date().toISOString(),
+        actor,
+        source: 'JSON_IMPORT',
+        fileName: options.fileName,
+        totalRecords: 0,
+        validRecords: 0,
+        invalidRecords: 0,
+        duplicateRecords: 0,
+        registeredRecords: 0,
+        failedRecords: 0,
+        results: [],
+      };
+      return {
+        success: false,
+        batch: emptyBatch,
+        connectors: [],
+        syntaxError: report.syntaxError,
+      };
+    }
+
+    const connectors: GeneratedApiConnectorProvisioning[] = [];
+    const results: BulkImportBatchSummary['results'] = [];
+    let registeredRecords = 0;
+    let failedRecords = 0;
+
+    for (const rec of report.records) {
+      if (!rec.valid || !rec.normalized) {
+        if (rec.isDuplicate) {
+          this.appendRegistrationAudit({
+            appRegistrationId: null,
+            appName: rec.preview.appName,
+            packageIdentity: rec.preview.packageId,
+            registrationSource: 'JSON_IMPORT',
+            batchId,
+            actor,
+            status: 'DUPLICATE_SKIPPED',
+            message: rec.duplicateReason || rec.errors.join(' '),
+            errors: rec.errors,
+          });
+        }
+        results.push({
+          index: rec.index,
+          appName: rec.preview.appName,
+          packageIdentity: rec.preview.packageId,
+          appRegistrationId: null,
+          status: rec.isDuplicate ? 'DUPLICATE' : 'INVALID',
+          errors: rec.errors,
+          warnings: rec.warnings,
+        });
+        continue;
+      }
+
+      const rawSingle: DualRegistrationRawInput = {
+        appId: rec.normalized.requestedAppId || undefined,
+        appName: rec.normalized.appName,
+        packageId: rec.normalized.packageIdentity,
+        platform: rec.normalized.platform,
+        category: rec.normalized.category,
+        environment: rec.normalized.environment,
+        owner: rec.normalized.owner,
+        heartbeatIntervalSeconds: rec.normalized.heartbeatIntervalSeconds,
+        globalCommProtocol: rec.normalized.globalCommProtocol,
+        globalCommCapabilities: rec.normalized.globalCommCapabilities,
+        satelliteLatitude: rec.normalized.satelliteLatitude,
+        satelliteLongitude: rec.normalized.satelliteLongitude,
+        appVersion: rec.normalized.appVersion,
+        appUrl: rec.normalized.appUrl,
+        description: rec.normalized.description,
+        familyScopeId: rec.normalized.familyScopeId || undefined,
+      };
+
+      const regRes = this.registerAppCentral(rawSingle, 'JSON_IMPORT', {
+        actor,
+        apiBaseEndpoint: options.apiBaseEndpoint,
+        batchId,
+        generateOneTimeToken: options.generateOneTimeToken,
+        hashTokenSha256: options.hashTokenSha256,
+        silentPersist: true,
+      });
+
+      if (regRes.success && regRes.app && regRes.connector) {
+        registeredRecords += 1;
+        connectors.push(regRes.connector);
+        results.push({
+          index: rec.index,
+          appName: regRes.app.appName,
+          packageIdentity: regRes.app.packageIdentity,
+          appRegistrationId: regRes.app.appRegistrationId,
+          status: 'REGISTERED',
+          errors: [],
+          warnings: regRes.warnings || [],
+        });
+      } else {
+        failedRecords += 1;
+        results.push({
+          index: rec.index,
+          appName: rec.preview.appName,
+          packageIdentity: rec.preview.packageId,
+          appRegistrationId: null,
+          status: regRes.isDuplicate ? 'DUPLICATE' : 'FAILED',
+          errors: regRes.errors || ['Registration failed.'],
+          warnings: regRes.warnings || [],
+        });
+      }
+    }
+
+    const batch: BulkImportBatchSummary = {
+      batchId,
+      timestamp: new Date().toISOString(),
+      actor,
+      source: 'JSON_IMPORT',
+      fileName: options.fileName,
+      totalRecords: report.totalRecords,
+      validRecords: report.validRecords,
+      invalidRecords: report.invalidRecords,
+      duplicateRecords: report.duplicateRecords,
+      registeredRecords,
+      failedRecords,
+      results,
+    };
+
+    if (!this.snapshot.importBatches) {
+      this.snapshot.importBatches = [];
+    }
+    this.snapshot.importBatches.unshift(batch);
+    if (this.snapshot.importBatches.length > 100) {
+      this.snapshot.importBatches = this.snapshot.importBatches.slice(0, 100);
+    }
+
+    this.persistAndNotify();
+
+    return {
+      success: registeredRecords > 0,
+      batch,
+      connectors,
+    };
+  }
+
+  public pairChildAppWithConnectorToken(params: {
+    appId: string;
+    packageId: string;
+    oneTimeAccessToken: string;
+    deviceId?: string;
+    hashTokenSha256?: (token: string) => string;
+    verifyHashEqual?: (expectedHex: string, actualHex: string) => boolean;
+  }): {
+    success: boolean;
+    statusCode: number;
+    error?: string;
+    appRegistrationId?: string;
+    sessionAccessToken?: string;
+    sessionRefreshToken?: string;
+    pairedAt?: string;
+    globalComm?: AppGlobalCommunicationConfig;
+  } {
+    const cleanId = (params.appId || '').trim().toUpperCase();
+    const cleanPkg = (params.packageId || '').trim().toLowerCase();
+    const cleanToken = (params.oneTimeAccessToken || '').trim();
+
+    if (!cleanId || !cleanPkg || !cleanToken) {
+      return {
+        success: false,
+        statusCode: 400,
+        error: 'appId, packageId, and oneTimeAccessToken are required for pairing.',
+      };
+    }
+
+    const app = this.snapshot.registeredApps.find(
+      (a) => a.appRegistrationId.toUpperCase() === cleanId
+    );
+    if (!app || !app.apiConnector) {
+      return {
+        success: false,
+        statusCode: 404,
+        error: 'Application connector registration not found.',
+      };
+    }
+
+    if (app.packageIdentity.trim().toLowerCase() !== cleanPkg) {
+      return {
+        success: false,
+        statusCode: 403,
+        error: 'Package ID mismatch during Child App pairing handshake.',
+      };
+    }
+
+    if (app.apiConnector.status === 'REVOKED' || app.status === 'REVOKED') {
+      return {
+        success: false,
+        statusCode: 401,
+        error: 'Connector token has been revoked. Rotate credentials to re-pair.',
+      };
+    }
+
+    if (app.apiConnector.oneTimeTokenConsumed) {
+      return {
+        success: false,
+        statusCode: 409,
+        error: 'One-time access token has already been used. Rotate credentials to issue a new token.',
+      };
+    }
+
+    const expiresAtMs = Date.parse(app.apiConnector.oneTimeTokenExpiresAt);
+    if (!Number.isNaN(expiresAtMs) && Date.now() > expiresAtMs) {
+      return {
+        success: false,
+        statusCode: 401,
+        error: 'One-time access token has expired. Rotate credentials to issue a new token.',
+      };
+    }
+
+    const hasher = params.hashTokenSha256 || hashCredentialSync;
+    const eq = params.verifyHashEqual || ((a: string, b: string) => a === b);
+    const presentedHash = hasher(cleanToken);
+
+    if (!eq(app.apiConnector.oneTimeTokenHashSha256, presentedHash)) {
+      this.recordAudit({
+        eventType: 'UNAUTHORIZED_ACCESS_REJECTED',
+        actorId: cleanId,
+        actorRole: 'CHILD_APP',
+        targetId: app.appRegistrationId,
+        severity: 'WARNING',
+        outcome: 'BLOCKED',
+        details: `Invalid one-time pairing token presented for ${app.appRegistrationId}.`,
+      });
+      this.persistAndNotify();
+      return {
+        success: false,
+        statusCode: 401,
+        error: 'Invalid one-time pairing token.',
+      };
+    }
+
+    // Consume one-time token and issue fresh session credentials
+    const nowIso = new Date().toISOString();
+    app.apiConnector.oneTimeTokenConsumed = true;
+    app.apiConnector.pairedAt = nowIso;
+    app.apiConnector.pairedDeviceId = params.deviceId?.trim() || null;
+    app.apiConnector.status = 'PAIRED';
+
+    const issued = issueScopedAppCredentials(
+      app.appRegistrationId,
+      this.snapshot.config,
+      app.credential.rotationCount + 1
+    );
+    app.credential = issued.metadata;
+    this.ephemeralAppTokens.set(app.appRegistrationId, {
+      accessToken: issued.ephemeralAccessToken,
+      refreshToken: issued.ephemeralRefreshToken,
+    });
+
+    app.connectionStatus = 'CONNECTED';
+    app.authStatus = 'AUTHENTICATED';
+    app.lastSyncedAt = nowIso;
+    if (app.globalComm) {
+      app.globalComm.status = 'ACTIVE';
+    }
+    if (app.heartbeat) {
+      app.heartbeat.lastHeartbeatAt = nowIso;
+      app.heartbeat.lastOnlineAt = nowIso;
+      app.heartbeat.lastHandshakeAt = nowIso;
+      app.heartbeat.heartbeatHealth = 'HEALTHY';
+      app.heartbeat.monitorState = 'ONLINE';
+    }
+
+    this.appendRegistrationAudit({
+      appRegistrationId: app.appRegistrationId,
+      appName: app.appName,
+      packageIdentity: app.packageIdentity,
+      registrationSource: app.registrationSource || 'MANUAL',
+      batchId: app.registrationBatchId ?? null,
+      actor: cleanId,
+      status: 'PAIRED',
+      message: `Authenticated pairing completed. One-time token consumed.`,
+    });
+
+    this.persistAndNotify();
+
+    return {
+      success: true,
+      statusCode: 200,
+      appRegistrationId: app.appRegistrationId,
+      sessionAccessToken: issued.ephemeralAccessToken,
+      sessionRefreshToken: issued.ephemeralRefreshToken,
+      pairedAt: nowIso,
+      globalComm: app.globalComm,
+    };
+  }
+
+  public rotateConnectorToken(
+    appRegistrationId: string,
+    options: {
+      actor?: string;
+      apiBaseEndpoint?: string;
+      generateOneTimeToken?: () => string;
+      hashTokenSha256?: (token: string) => string;
+    } = {}
+  ): {
+    success: boolean;
+    connector?: GeneratedApiConnectorProvisioning;
+    error?: string;
+  } {
+    const app = this.snapshot.registeredApps.find(
+      (a) => a.appRegistrationId.toUpperCase() === appRegistrationId.trim().toUpperCase()
+    );
+    if (!app) {
+      return { success: false, error: 'Application not found.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    const tokenFactory =
+      options.generateOneTimeToken || (() => generateCryptographicToken('m2ot'));
+    const hasher = options.hashTokenSha256 || hashCredentialSync;
+    const oneTimeAccessToken = tokenFactory();
+    const oneTimeTokenHashSha256 = hasher(oneTimeAccessToken);
+    const tokenMask =
+      oneTimeAccessToken.length > 10
+        ? `${oneTimeAccessToken.slice(0, 8)}••••••••${oneTimeAccessToken.slice(-4)}`
+        : '••••••••';
+    const tokenExpiresAt = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
+    const apiBaseEndpoint = (
+      options.apiBaseEndpoint ||
+      app.apiConnector?.apiBaseEndpoint ||
+      app.apiEndpoint ||
+      this.snapshot.config.activeEndpoint
+    )
+      .trim()
+      .replace(/\/+$/, '');
+
+    const prevRotations = app.apiConnector?.rotationCount ?? 0;
+    app.apiConnector = {
+      connectorId: app.apiConnector?.connectorId || `CONN-${app.appRegistrationId}`,
+      appRegistrationId: app.appRegistrationId,
+      apiBaseEndpoint,
+      tokenMask,
+      oneTimeTokenHashSha256,
+      oneTimeTokenConsumed: false,
+      oneTimeTokenIssuedAt: nowIso,
+      oneTimeTokenExpiresAt: tokenExpiresAt,
+      pairedAt: null,
+      pairedDeviceId: null,
+      rotationCount: prevRotations + 1,
+      status: 'ROTATED',
+      lastRotatedAt: nowIso,
+    };
+
+    if (app.status === 'REVOKED') {
+      app.status = 'ACTIVE';
+    }
+    this.appendRegistrationAudit({
+      appRegistrationId: app.appRegistrationId,
+      appName: app.appName,
+      packageIdentity: app.packageIdentity,
+      registrationSource: app.registrationSource || 'MANUAL',
+      batchId: app.registrationBatchId ?? null,
+      actor: options.actor || 'Owner Super Admin',
+      status: 'TOKEN_ROTATED',
+      message: `Connector credential rotated (#${app.apiConnector.rotationCount}, mask ${tokenMask}).`,
+    });
+
+    this.persistAndNotify();
+
+    const snippets = buildApiConnectorArtifacts({
+      appRegistrationId: app.appRegistrationId,
+      appName: app.appName,
+      packageIdentity: app.packageIdentity,
+      apiBaseEndpoint,
+      oneTimeAccessToken,
+      heartbeatIntervalSeconds: Math.round((app.heartbeat?.heartbeatIntervalMs ?? 30000) / 1000),
+      globalCommProtocol: app.globalComm?.protocol || 'HTTPS_REST',
+      globalCommCapabilities: app.globalComm?.capabilities || ['heartbeat', 'telemetry'],
+      environment: app.environment || 'production',
+    });
+
+    return {
+      success: true,
+      connector: {
+        appRegistrationId: app.appRegistrationId,
+        apiBaseEndpoint,
+        oneTimeAccessToken,
+        tokenMask,
+        tokenExpiresAt,
+        connectorStatus: 'ROTATED',
+        ...snippets,
+      },
+    };
+  }
+
+  public revokeConnectorToken(
+    appRegistrationId: string,
+    actor: string = 'Owner Super Admin',
+    reason: string = 'Revoked by administrator'
+  ): { success: boolean; error?: string } {
+    const app = this.snapshot.registeredApps.find(
+      (a) => a.appRegistrationId.toUpperCase() === appRegistrationId.trim().toUpperCase()
+    );
+    if (!app) {
+      return { success: false, error: 'Application not found.' };
+    }
+
+    const nowIso = new Date().toISOString();
+    if (app.apiConnector) {
+      app.apiConnector.status = 'REVOKED';
+      app.apiConnector.oneTimeTokenConsumed = true;
+      app.apiConnector.revokedAt = nowIso;
+      app.apiConnector.revokedBy = actor;
+      app.apiConnector.revocationReason = reason;
+    }
+    if (app.globalComm) {
+      app.globalComm.status = 'REVOKED';
+    }
+    this.revokeChildAppCredentials(app.appRegistrationId, actor, reason);
+    this.appendRegistrationAudit({
+      appRegistrationId: app.appRegistrationId,
+      appName: app.appName,
+      packageIdentity: app.packageIdentity,
+      registrationSource: app.registrationSource || 'MANUAL',
+      batchId: app.registrationBatchId ?? null,
+      actor,
+      status: 'TOKEN_REVOKED',
+      message: `Connector & tracking credentials revoked: ${reason}`,
+    });
+    this.persistAndNotify();
+    return { success: true };
+  }
+
+  public getRegistrationHistory(limit: number = 100): AppRegistrationAuditRecord[] {
+    return JSON.parse(JSON.stringify((this.snapshot.registrationHistory || []).slice(0, limit)));
+  }
+
+  public getImportBatches(limit: number = 50): BulkImportBatchSummary[] {
+    return JSON.parse(JSON.stringify((this.snapshot.importBatches || []).slice(0, limit)));
   }
 
   public internalGetMutableSnapshot(): ChildTrackingInfrastructureSnapshot {

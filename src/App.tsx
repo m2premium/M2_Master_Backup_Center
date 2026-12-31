@@ -3477,6 +3477,8 @@ export default function App() {
 
           {/* Main View Container Wrapped with Automatic Screen Size & Viewport Frame */}
           <main className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden will-change-scroll p-0 relative min-w-0 custom-scrollbar overscroll-y-auto touch-pan-y ${
+            activeTab === 'dashboard' ? 'lg:flex lg:flex-col lg:overflow-hidden' : ''
+          } ${
             isAppCopper
               ? 'bg-[#0F0705] text-[#FFF7ED]'
               : isAppAzure
@@ -3503,6 +3505,7 @@ export default function App() {
             searchResults={searchResults}
             onSelectSearchResult={handleSelectSearchResult}
             onPerformAiQuery={handlePerformAiQuery}
+            lockViewportDesktop={activeTab === 'dashboard'}
           >
             <M2AuthoritativeModuleErrorBoundary
               activeTab={activeTab}

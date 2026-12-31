@@ -952,15 +952,15 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   const totalSubModules = (adminModules || []).reduce((acc, m) => acc + (m.subModules?.length || 0), 0);
 
   return (
-    <div className="w-full min-h-full flex flex-col lg:flex-row gap-1.5 font-sans relative items-start">
+    <div className="w-full min-h-full lg:h-full lg:min-h-0 lg:max-h-full flex flex-col lg:flex-row gap-1.5 font-sans relative items-stretch lg:overflow-hidden">
       {/* ========================================================================= */}
-      {/* LEFT COLUMN: M2-ALPHA AI PANEL & FULL AVATAR (SCROLLABLE ON SMALL SCREENS) */}
+      {/* LEFT COLUMN: M2-ALPHA AI PANEL & FULL AVATAR (FIXED ON LARGE SCREENS)     */}
       {/* ========================================================================= */}
       <aside
         id="m2-alpha-dashboard-sidebar"
         aria-label="M2-Alpha AI Command Center"
         style={{ width: `${alphaSidebarWidth}px` }}
-        className={`w-full lg:w-auto shrink-0 self-start rounded-2xl p-1 sm:p-1.5 flex flex-col justify-between gap-1 relative z-20 min-h-0 lg:h-[calc(100vh-76px)] overflow-hidden lg:sticky lg:top-2 transition-[width] duration-75 max-w-full ${skinTheme.aside}`}
+        className={`w-full lg:w-auto shrink-0 self-start rounded-2xl p-1 sm:p-1.5 flex flex-col justify-between gap-1 relative z-20 min-h-0 lg:h-full lg:max-h-full overflow-hidden lg:sticky lg:top-2 transition-[width] duration-75 max-w-full ${skinTheme.aside}`}
       >
         {/* Interactive Desktop Drag Resize Handle */}
         <div
@@ -1014,7 +1014,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
 
         {/* Center: Complete Full-Body Female Android Avatar */}
-        <div className="relative z-10 flex-1 min-h-[240px] sm:min-h-[300px] flex flex-col items-center justify-center w-full max-w-full overflow-hidden py-0 my-0">
+        <div className="relative z-10 flex-1 min-h-[240px] lg:min-h-0 flex flex-col items-center justify-center w-full max-w-full overflow-hidden py-0 my-0">
           <M2AlphaHolographicAvatar
             mode="dashboard-hero"
             autoFit={true}
@@ -1027,12 +1027,32 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             showBottomVisualizer={false}
             showStatusBadge={false}
             showPlatform={false}
-            className="w-full h-full flex-1 min-h-[240px]"
+            className="w-full h-full flex-1 min-h-[240px] lg:min-h-0"
             onClick={() => {
               setIsAlphaInteracting(true);
               m2AlphaService.triggerStartupWelcome(true);
             }}
           />
+        </div>
+
+        {/* Alpha Nameplate directly below the avatar image (always visible without scrolling on large screens) */}
+        <div
+          data-testid="m2-alpha-avatar-nameplate"
+          className={`relative z-10 shrink-0 flex items-center justify-between gap-2 px-2.5 py-1 rounded-xl border text-[11px] font-mono ${skinTheme.dividerBorder} bg-black/35 backdrop-blur-sm`}
+        >
+          <span className={`font-black tracking-wider uppercase truncate ${skinTheme.alphaTitle}`}>
+            M2-ALPHA AI
+          </span>
+          <span className={`inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wide shrink-0 ${skinTheme.autoLabel}`}>
+            <span className={`inline-block w-1.5 h-1.5 rounded-full ${skinTheme.pingDot}`} />
+            {activeAssistantState === 'SPEAKING'
+              ? 'SPEAKING'
+              : activeAssistantState === 'LISTENING'
+              ? 'LISTENING'
+              : activeAssistantState === 'THINKING'
+              ? 'THINKING'
+              : 'ONLINE'}
+          </span>
         </div>
 
         {/* Bottom Panel: Streamlined Alpha Interaction — ASK Form & Alpha Module Button */}
@@ -1082,7 +1102,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       {/* ========================================================================= */}
       {/* RIGHT COLUMN: SCROLLABLE DASHBOARD CONTENT WITH ACTIVE SKIN & MODULES     */}
       {/* ========================================================================= */}
-      <main className="flex-1 min-w-0 space-y-2.5 pb-2 pr-0 overflow-y-auto overflow-x-hidden custom-scrollbar">
+      <main className="flex-1 min-w-0 lg:h-full lg:min-h-0 space-y-2.5 pb-4 pr-0 lg:pr-1 overflow-y-auto overflow-x-hidden custom-scrollbar">
         {/* ========================================================================= */}
         {/* 1. M2 GLOBAL DASHBOARD HEADER                                            */}
         {/* ========================================================================= */}

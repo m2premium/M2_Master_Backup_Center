@@ -40,6 +40,7 @@ import {
 } from '../../types/m2UniversalChildTrackingTypes';
 import { m2UniversalChildTrackingApiProvider } from '../../services/m2UniversalChildTrackingApiProvider';
 import { M2ChildAppMonitoringCard } from './M2ChildAppMonitoringCard';
+import { M2DualAppRegistrationConsole } from './M2DualAppRegistrationConsole';
 
 type StatusFilterKey =
   | 'ALL'
@@ -78,6 +79,7 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
   // Search, filter & sort
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilterKey>('ALL');
+  const [sourceFilter, setSourceFilter] = useState<'ALL' | 'MANUAL' | 'JSON_IMPORT'>('ALL');
   const [sortBy, setSortBy] = useState<SortKey>('heartbeat_desc');
 
   // ALL SECONDARY DASHBOARD SECTIONS COLLAPSED BY DEFAULT
@@ -147,6 +149,24 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
       setNotice((prev) => (prev?.text === text ? null : prev));
     }, 5500);
   }, []);
+
+  const handleOwnerAuthTokensChange = useCallback(
+    (tokens: { sessionToken: string; csrfToken: string } | null) => {
+      setOwnerAuthTokens(tokens);
+      try {
+        if (typeof sessionStorage !== 'undefined') {
+          if (tokens) {
+            sessionStorage.setItem('m2_owner_vault_tokens', JSON.stringify(tokens));
+          } else {
+            sessionStorage.removeItem('m2_owner_vault_tokens');
+          }
+        }
+      } catch {
+        // Ignore storage access failures
+      }
+    },
+    []
+  );
 
   // Subscribe to local provider updates
   useEffect(() => {
@@ -247,6 +267,10 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
       }
     }
 
+    if (sourceFilter !== 'ALL') {
+      list = list.filter((c) => (c.identity.registrationSource ?? 'MANUAL') === sourceFilter);
+    }
+
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
       list = list.filter(
@@ -270,7 +294,7 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
     });
 
     return list;
-  }, [allCards, statusFilter, searchQuery, sortBy]);
+  }, [allCards, statusFilter, sourceFilter, searchQuery, sortBy]);
 
   const apiDescriptor = useMemo(
     () =>
@@ -781,42 +805,100 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Compact 1-Row Summary KPI Strip (Clean surface contrast cells, tabular numbers) */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
-          <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
-            <div className="text-[11px] text-slate-400 truncate">Registered</div>
-            <div className="text-base font-semibold font-mono tabular-nums text-slate-100">
-              {summary.totalRegisteredChildApps}
+        {/* Compact Summary KPI Strip (Operational + Dual Registration & Connector Metrics) */}
+        <div className="space-y-2">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
+              <div className="text-[11px] text-slate-400 truncate">Total Registered</div>
+              <div className="text-base font-semibold font-mono tabular-nums text-slate-100">
+                {summary.totalRegisteredChildApps}
+              </div>
+            </div>
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
+              <div className="text-[11px] text-slate-400 truncate">Online</div>
+              <div className="text-base font-semibold font-mono tabular-nums text-emerald-300">
+                {summary.onlineApps}
+              </div>
+            </div>
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
+              <div className="text-[11px] text-slate-400 truncate">Offline</div>
+              <div className="text-base font-semibold font-mono tabular-nums text-amber-300">
+                {summary.offlineApps}
+              </div>
+            </div>
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
+              <div className="text-[11px] text-slate-400 truncate">Disconnected</div>
+              <div className="text-base font-semibold font-mono tabular-nums text-slate-300">
+                {summary.disconnectedApps}
+              </div>
+            </div>
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
+              <div className="text-[11px] text-slate-400 truncate">Auth Issues</div>
+              <div className="text-base font-semibold font-mono tabular-nums text-rose-300">
+                {summary.authorizationIssues}
+              </div>
+            </div>
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
+              <div className="text-[11px] text-slate-400 truncate">Authorized GPS</div>
+              <div className="text-base font-semibold font-mono tabular-nums text-cyan-300">
+                {summary.totalAuthorizedTrackingDevices}
+              </div>
             </div>
           </div>
-          <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
-            <div className="text-[11px] text-slate-400 truncate">Online</div>
-            <div className="text-base font-semibold font-mono tabular-nums text-emerald-300">
-              {summary.onlineApps}
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-xs">
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800/70">
+              <div className="text-[10px] text-slate-400 truncate">Manual</div>
+              <div className="text-sm font-semibold font-mono tabular-nums text-cyan-200">
+                {summary.manualRegistrations ??
+                  allCards.filter((c) => (c.identity.registrationSource ?? 'MANUAL') === 'MANUAL').length}
+              </div>
             </div>
-          </div>
-          <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
-            <div className="text-[11px] text-slate-400 truncate">Offline</div>
-            <div className="text-base font-semibold font-mono tabular-nums text-amber-300">
-              {summary.offlineApps}
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800/70">
+              <div className="text-[10px] text-slate-400 truncate">JSON Import</div>
+              <div className="text-sm font-semibold font-mono tabular-nums text-indigo-300">
+                {summary.jsonRegistrations ??
+                  allCards.filter((c) => c.identity.registrationSource === 'JSON_IMPORT').length}
+              </div>
             </div>
-          </div>
-          <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
-            <div className="text-[11px] text-slate-400 truncate">Disconnected</div>
-            <div className="text-base font-semibold font-mono tabular-nums text-slate-300">
-              {summary.disconnectedApps}
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800/70">
+              <div className="text-[10px] text-slate-400 truncate">Active Apps</div>
+              <div className="text-sm font-semibold font-mono tabular-nums text-emerald-300">
+                {summary.activeApps ??
+                  allCards.filter((c) => c.identity.status === 'ACTIVE').length}
+              </div>
             </div>
-          </div>
-          <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
-            <div className="text-[11px] text-slate-400 truncate">Auth Issues</div>
-            <div className="text-base font-semibold font-mono tabular-nums text-rose-300">
-              {summary.authorizationIssues}
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800/70">
+              <div className="text-[10px] text-slate-400 truncate">Inactive Apps</div>
+              <div className="text-sm font-semibold font-mono tabular-nums text-slate-300">
+                {summary.inactiveApps ??
+                  allCards.filter((c) => c.identity.status !== 'ACTIVE').length}
+              </div>
             </div>
-          </div>
-          <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
-            <div className="text-[11px] text-slate-400 truncate">Authorized GPS</div>
-            <div className="text-base font-semibold font-mono tabular-nums text-cyan-300">
-              {summary.totalAuthorizedTrackingDevices}
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800/70">
+              <div className="text-[10px] text-slate-400 truncate">Connected Apps</div>
+              <div className="text-sm font-semibold font-mono tabular-nums text-emerald-300">
+                {summary.connectedApps ??
+                  allCards.filter((c) => c.identity.connectionStatus === 'CONNECTED').length}
+              </div>
+            </div>
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800/70">
+              <div className="text-[10px] text-slate-400 truncate">Satellite Ready</div>
+              <div className="text-sm font-semibold font-mono tabular-nums text-sky-300">
+                {summary.satelliteConfiguredApps ??
+                  allCards.filter((c) => c.satellite?.status === 'CONFIGURED').length}
+              </div>
+            </div>
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800/70">
+              <div className="text-[10px] text-slate-400 truncate">API Connectors</div>
+              <div className="text-sm font-semibold font-mono tabular-nums text-cyan-300">
+                {summary.connectorActiveApps ??
+                  allCards.filter(
+                    (c) =>
+                      c.apiConnector &&
+                      c.apiConnector.status !== 'REVOKED'
+                  ).length}
+              </div>
             </div>
           </div>
         </div>
@@ -851,6 +933,17 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
                 </button>
               ))}
             </div>
+
+            <select
+              aria-label="Filter by Registration Source"
+              value={sourceFilter}
+              onChange={(e) => setSourceFilter(e.target.value as 'ALL' | 'MANUAL' | 'JSON_IMPORT')}
+              className="rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
+            >
+              <option value="ALL">All Sources</option>
+              <option value="MANUAL">Manual Only</option>
+              <option value="JSON_IMPORT">JSON Import</option>
+            </select>
 
             <select
               aria-label="Sort Child Apps"
@@ -1101,6 +1194,14 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
           </div>
         )}
       </section>
+
+      {/* UNIFIED DUAL APP REGISTRATION CONSOLE (MANUAL + JSON IMPORT) */}
+      <M2DualAppRegistrationConsole
+        onRegistered={refreshDashboard}
+        onNotify={flashNotice}
+        ownerAuthTokens={ownerAuthTokens}
+        onOwnerAuthTokensChange={handleOwnerAuthTokensChange}
+      />
 
       {/* NORMALIZED RESPONSIVE CHILD APP MONITORING CARDS GRID (items-start prevents sibling stretch) */}
       {visibleCards.length === 0 ? (
