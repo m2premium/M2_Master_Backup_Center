@@ -41,6 +41,10 @@ import {
 import { m2UniversalChildTrackingApiProvider } from '../../services/m2UniversalChildTrackingApiProvider';
 import { M2ChildAppMonitoringCard } from './M2ChildAppMonitoringCard';
 import { M2DualAppRegistrationConsole } from './M2DualAppRegistrationConsole';
+import { M2FatherTrackingGoogleMap } from './M2FatherTrackingGoogleMap';
+import { M2IndividualChildAppDashboard } from './M2IndividualChildAppDashboard';
+import { useFatherTrackerAccess } from './M2FatherTrackerAccessGate';
+import { M2TrackingEcosystemSyncPanel } from '../common/M2TrackingEcosystemSyncPanel';
 
 type StatusFilterKey =
   | 'ALL'
@@ -76,11 +80,18 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
   const [diagActivityLogs, setDiagActivityLogs] = useState<ChildTrackingApiActivityLog[]>([]);
   const [diagAuditLogs, setDiagAuditLogs] = useState<ChildTrackingSecurityAuditEntry[]>([]);
 
+  const { getAuthHeaders } = useFatherTrackerAccess();
+
   // Search, filter & sort
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<StatusFilterKey>('ALL');
   const [sourceFilter, setSourceFilter] = useState<'ALL' | 'MANUAL' | 'JSON_IMPORT'>('ALL');
+  const [platformFilter, setPlatformFilter] = useState<string>('ALL');
+  const [environmentFilter, setEnvironmentFilter] = useState<string>('ALL');
+  const [registeredDateFilter, setRegisteredDateFilter] = useState<string>('');
   const [sortBy, setSortBy] = useState<SortKey>('heartbeat_desc');
+  const [selectedDashboardAppId, setSelectedDashboardAppId] = useState<string | null>(null);
+  const [mapRefreshTick, setMapRefreshTick] = useState(0);
 
   // ALL SECONDARY DASHBOARD SECTIONS COLLAPSED BY DEFAULT
   const [showApiConfig, setShowApiConfig] = useState(false);
@@ -180,12 +191,15 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
   const refreshDashboard = useCallback(async () => {
     setIsRefreshing(true);
     try {
-      const res = await fetch('/api/m2-child-tracking/apps');
+      const res = await fetch('/api/m2-child-tracking/apps', {
+        headers: { ...getAuthHeaders() },
+      });
       if (res.ok) {
         const data = await res.json();
         if (data?.success && Array.isArray(data.apps)) {
           setServerCards(data.apps);
           setServerSummary(data.summary || null);
+          setMapRefreshTick((t) => t + 1);
           return;
         }
       }
@@ -194,7 +208,7 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
     } finally {
       setIsRefreshing(false);
     }
-  }, []);
+  }, [getAuthHeaders]);
 
   const refreshDiagnostics = useCallback(async () => {
     try {
@@ -271,13 +285,33 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
       list = list.filter((c) => (c.identity.registrationSource ?? 'MANUAL') === sourceFilter);
     }
 
+    if (platformFilter !== 'ALL') {
+      list = list.filter(
+        (c) => c.identity.platform.toLowerCase() === platformFilter.toLowerCase()
+      );
+    }
+
+    if (environmentFilter !== 'ALL') {
+      list = list.filter(
+        (c) => (c.identity.environment || 'production').toLowerCase() === environmentFilter.toLowerCase()
+      );
+    }
+
+    if (registeredDateFilter) {
+      const fromMs = Date.parse(registeredDateFilter);
+      if (Number.isFinite(fromMs)) {
+        list = list.filter((c) => Date.parse(c.identity.registeredAt) >= fromMs);
+      }
+    }
+
     if (searchQuery.trim()) {
       const q = searchQuery.trim().toLowerCase();
       list = list.filter(
         (c) =>
           c.identity.appName.toLowerCase().includes(q) ||
           c.identity.appRegistrationId.toLowerCase().includes(q) ||
-          c.identity.packageIdentity.toLowerCase().includes(q)
+          c.identity.packageIdentity.toLowerCase().includes(q) ||
+          (c.identity.registrationId || '').toLowerCase().includes(q)
       );
     }
 
@@ -294,7 +328,16 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
     });
 
     return list;
-  }, [allCards, statusFilter, sourceFilter, searchQuery, sortBy]);
+  }, [
+    allCards,
+    statusFilter,
+    sourceFilter,
+    platformFilter,
+    environmentFilter,
+    registeredDateFilter,
+    searchQuery,
+    sortBy,
+  ]);
 
   const apiDescriptor = useMemo(
     () =>
@@ -734,6 +777,20 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
     }
   };
 
+  if (selectedDashboardAppId) {
+    const initialCard =
+      allCards.find((c) => c.identity.appRegistrationId === selectedDashboardAppId) || null;
+    return (
+      <div className="w-full xl:max-w-[1440px] xl:mx-auto min-w-0">
+        <M2IndividualChildAppDashboard
+          appId={selectedDashboardAppId}
+          initialCard={initialCard}
+          onBack={() => setSelectedDashboardAppId(null)}
+        />
+      </div>
+    );
+  }
+
   return (
     <div
       id="m2-child-tracking-api-section"
@@ -765,10 +822,12 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
         </div>
       )}
 
+      <M2TrackingEcosystemSyncPanel activeModule="CHILD_TRACKER" compact />
+
       {/* COMPACT M2 FATHER TRACKING AUTHORITY HEADER & TOOLBAR */}
-      <section className="rounded-xl border border-blue-400/12 bg-slate-900/90 p-3.5 space-y-3">
+      <section className="rounded-xl border border-cyan-500/45 bg-slate-900/90 p-3.5 space-y-3">
         {/* Top Row: Title + Primary Actions */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-800/80 pb-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 border-b border-slate-700/80 pb-3">
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-4 h-4 text-cyan-400 shrink-0" />
@@ -786,7 +845,7 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
               type="button"
               onClick={refreshDashboard}
               disabled={isRefreshing}
-              className="px-3 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="px-3 py-1.5 rounded-lg border border-cyan-500/50 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <RefreshCw
                 className={`w-3.5 h-3.5 text-cyan-400 ${isRefreshing ? 'animate-spin' : ''}`}
@@ -797,7 +856,7 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
             <button
               type="button"
               onClick={() => openRegisterModal()}
-              className="px-3.5 py-1.5 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+              className="px-3.5 py-1.5 rounded-lg border border-cyan-200/80 bg-cyan-600 hover:bg-cyan-500 text-slate-950 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>Register Child App</span>
@@ -805,91 +864,139 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
           </div>
         </div>
 
-        {/* Compact Summary KPI Strip (Operational + Dual Registration & Connector Metrics) */}
+        {/* 9 Master Tracking KPI Summary Cards + Dual Registration Breakdown */}
         <div className="space-y-2">
-          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
-              <div className="text-[11px] text-slate-400 truncate">Total Registered</div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 gap-2 text-xs">
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/75 border border-slate-600/80">
+              <div className="text-[10px] text-slate-400 truncate">Total Registered</div>
               <div className="text-base font-semibold font-mono tabular-nums text-slate-100">
                 {summary.totalRegisteredChildApps}
               </div>
             </div>
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
-              <div className="text-[11px] text-slate-400 truncate">Online</div>
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/75 border border-emerald-500/45">
+              <div className="text-[10px] text-slate-400 truncate">Online Apps</div>
               <div className="text-base font-semibold font-mono tabular-nums text-emerald-300">
                 {summary.onlineApps}
               </div>
             </div>
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
-              <div className="text-[11px] text-slate-400 truncate">Offline</div>
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/75 border border-amber-500/45">
+              <div className="text-[10px] text-slate-400 truncate">Offline Apps</div>
               <div className="text-base font-semibold font-mono tabular-nums text-amber-300">
                 {summary.offlineApps}
               </div>
             </div>
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
-              <div className="text-[11px] text-slate-400 truncate">Disconnected</div>
-              <div className="text-base font-semibold font-mono tabular-nums text-slate-300">
-                {summary.disconnectedApps}
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/75 border border-emerald-500/40">
+              <div className="text-[10px] text-slate-400 truncate">Healthy Apps</div>
+              <div className="text-base font-semibold font-mono tabular-nums text-emerald-200">
+                {summary.healthyApps ??
+                  allCards.filter(
+                    (c) =>
+                      c.identity.status === 'ACTIVE' &&
+                      (c.heartbeat.heartbeatHealth === 'HEALTHY' ||
+                        c.heartbeat.monitorState === 'ONLINE')
+                  ).length}
               </div>
             </div>
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
-              <div className="text-[11px] text-slate-400 truncate">Auth Issues</div>
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/75 border border-rose-500/45">
+              <div className="text-[10px] text-slate-400 truncate">Unhealthy Apps</div>
               <div className="text-base font-semibold font-mono tabular-nums text-rose-300">
-                {summary.authorizationIssues}
+                {summary.unhealthyApps ??
+                  allCards.filter(
+                    (c) =>
+                      c.identity.status === 'REVOKED' ||
+                      c.heartbeat.heartbeatHealth === 'DEGRADED' ||
+                      c.heartbeat.monitorState === 'CONNECTION FAILED'
+                  ).length}
               </div>
             </div>
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/70">
-              <div className="text-[11px] text-slate-400 truncate">Authorized GPS</div>
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/75 border border-sky-500/45">
+              <div className="text-[10px] text-slate-400 truncate">Awaiting Pairing</div>
+              <div className="text-base font-semibold font-mono tabular-nums text-sky-300">
+                {summary.awaitingPairingApps ??
+                  allCards.filter(
+                    (c) =>
+                      c.apiConnector?.status === 'AWAITING_PAIRING' ||
+                      (c.identity.connectionStatus === 'PENDING' && c.identity.status === 'ACTIVE')
+                  ).length}
+              </div>
+            </div>
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/75 border border-amber-400/45">
+              <div className="text-[10px] text-slate-400 truncate">Awaiting Deploy</div>
+              <div className="text-base font-semibold font-mono tabular-nums text-amber-200">
+                {summary.awaitingDeploymentApps ??
+                  allCards.filter((c) => Boolean(c.identity.deploymentConfigPending)).length}
+              </div>
+            </div>
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/75 border border-cyan-500/45">
+              <div className="text-[10px] text-slate-400 truncate">Location Avail.</div>
               <div className="text-base font-semibold font-mono tabular-nums text-cyan-300">
-                {summary.totalAuthorizedTrackingDevices}
+                {summary.locationAvailableApps ??
+                  allCards.filter(
+                    (c) =>
+                      c.location.latitude !== null &&
+                      c.location.longitude !== null &&
+                      c.location.locationStatus !== 'PERMISSION REVOKED'
+                  ).length}
+              </div>
+            </div>
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/75 border border-rose-400/45">
+              <div className="text-[10px] text-slate-400 truncate">Loc. Denied</div>
+              <div className="text-base font-semibold font-mono tabular-nums text-rose-200">
+                {summary.locationPermissionDeniedApps ??
+                  allCards.filter(
+                    (c) =>
+                      c.location.locationStatus === 'PERMISSION REVOKED' ||
+                      c.location.osLocationPermission === 'denied' ||
+                      c.location.osLocationPermission === 'revoked'
+                  ).length}
               </div>
             </div>
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-7 gap-2 text-xs">
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800/70">
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/65 border border-slate-600/85">
               <div className="text-[10px] text-slate-400 truncate">Manual</div>
               <div className="text-sm font-semibold font-mono tabular-nums text-cyan-200">
                 {summary.manualRegistrations ??
                   allCards.filter((c) => (c.identity.registrationSource ?? 'MANUAL') === 'MANUAL').length}
               </div>
             </div>
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800/70">
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/65 border border-slate-600/85">
               <div className="text-[10px] text-slate-400 truncate">JSON Import</div>
               <div className="text-sm font-semibold font-mono tabular-nums text-indigo-300">
                 {summary.jsonRegistrations ??
                   allCards.filter((c) => c.identity.registrationSource === 'JSON_IMPORT').length}
               </div>
             </div>
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800/70">
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/65 border border-slate-600/85">
               <div className="text-[10px] text-slate-400 truncate">Active Apps</div>
               <div className="text-sm font-semibold font-mono tabular-nums text-emerald-300">
                 {summary.activeApps ??
                   allCards.filter((c) => c.identity.status === 'ACTIVE').length}
               </div>
             </div>
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800/70">
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/65 border border-slate-600/85">
               <div className="text-[10px] text-slate-400 truncate">Inactive Apps</div>
               <div className="text-sm font-semibold font-mono tabular-nums text-slate-300">
                 {summary.inactiveApps ??
                   allCards.filter((c) => c.identity.status !== 'ACTIVE').length}
               </div>
             </div>
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800/70">
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/65 border border-slate-600/85">
               <div className="text-[10px] text-slate-400 truncate">Connected Apps</div>
               <div className="text-sm font-semibold font-mono tabular-nums text-emerald-300">
                 {summary.connectedApps ??
                   allCards.filter((c) => c.identity.connectionStatus === 'CONNECTED').length}
               </div>
             </div>
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800/70">
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/65 border border-slate-600/85">
               <div className="text-[10px] text-slate-400 truncate">Satellite Ready</div>
               <div className="text-sm font-semibold font-mono tabular-nums text-sky-300">
                 {summary.satelliteConfiguredApps ??
                   allCards.filter((c) => c.satellite?.status === 'CONFIGURED').length}
               </div>
             </div>
-            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/55 border border-slate-800/70">
+            <div className="px-2.5 py-1.5 rounded-lg bg-slate-950/65 border border-slate-600/85">
               <div className="text-[10px] text-slate-400 truncate">API Connectors</div>
               <div className="text-sm font-semibold font-mono tabular-nums text-cyan-300">
                 {summary.connectorActiveApps ??
@@ -946,13 +1053,50 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
             </select>
 
             <select
+              aria-label="Filter by Platform"
+              value={platformFilter}
+              onChange={(e) => setPlatformFilter(e.target.value)}
+              className="rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
+            >
+              <option value="ALL">All Platforms</option>
+              <option value="Android">Android</option>
+              <option value="iOS">iOS</option>
+              <option value="Web">Web</option>
+              <option value="PWA">PWA</option>
+              <option value="Windows">Windows</option>
+              <option value="Linux">Linux</option>
+              <option value="macOS">macOS</option>
+              <option value="Multi-Target">Multi-Target</option>
+            </select>
+
+            <select
+              aria-label="Filter by Environment"
+              value={environmentFilter}
+              onChange={(e) => setEnvironmentFilter(e.target.value)}
+              className="rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
+            >
+              <option value="ALL">All Envs</option>
+              <option value="production">Production</option>
+              <option value="staging">Staging</option>
+              <option value="development">Development</option>
+            </select>
+
+            <input
+              type="date"
+              aria-label="Filter by Registration Date From"
+              value={registeredDateFilter}
+              onChange={(e) => setRegisteredDateFilter(e.target.value)}
+              className="rounded-lg border border-slate-800 bg-slate-950 px-2 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
+            />
+
+            <select
               aria-label="Sort Child Apps"
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortKey)}
               className="rounded-lg border border-slate-800 bg-slate-950 px-2.5 py-1.5 text-xs text-slate-200 focus:border-cyan-500 focus:outline-none"
             >
-              <option value="heartbeat_desc">Heartbeat (Newest)</option>
-              <option value="heartbeat_asc">Heartbeat (Oldest)</option>
+              <option value="heartbeat_desc">Last Seen (Newest)</option>
+              <option value="heartbeat_asc">Last Seen (Oldest)</option>
               <option value="name_asc">Name (A–Z)</option>
               <option value="registered_desc">Registration Date</option>
             </select>
@@ -1195,6 +1339,12 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
         )}
       </section>
 
+      {/* CENTRAL GOOGLE MAPS GEOLOCATION VIEW */}
+      <M2FatherTrackingGoogleMap
+        onOpenAppDashboard={(id) => setSelectedDashboardAppId(id)}
+        refreshSignal={mapRefreshTick}
+      />
+
       {/* UNIFIED DUAL APP REGISTRATION CONSOLE (MANUAL + JSON IMPORT) */}
       <M2DualAppRegistrationConsole
         onRegistered={refreshDashboard}
@@ -1235,38 +1385,46 @@ export const M2ChildTrackingApiDashboard: React.FC = () => {
           className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 items-start"
         >
           {visibleCards.map((card) => (
-            <M2ChildAppMonitoringCard
-              key={card.identity.appRegistrationId}
-              card={card}
-              isExpanded={Boolean(expandedCardIds[card.identity.appRegistrationId])}
-              onToggleExpand={handleToggleCardExpand}
-              busyAction={
-                busyCard?.appId === card.identity.appRegistrationId ? busyCard.action : null
-              }
-              onCopyApiAddress={async (target) => {
-                const ok = await copyTextWithFallback(target.apiInfo.registeredEndpoint);
-                flashNotice(
-                  ok,
-                  ok
-                    ? `Copied API address for ${target.identity.appName}.`
-                    : 'Clipboard permission unavailable.'
-                );
-              }}
-              onDownloadApiText={(target) =>
-                triggerTxtDownload(target.identity.appName, buildTextExport(target))
-              }
-              onDisconnect={handleDisconnectCard}
-              onReconnect={handleReconnectCard}
-              onRequestDelete={(target) => {
-                setDeleteTarget(target);
-                setDeleteReason('');
-                setNeedsVaultUnlock(false);
-                setVaultPassword('');
-              }}
-              onEditApp={(target) => openRegisterModal(target)}
-              onAuthorizeTracking={handleAuthorizeTrackingForApp}
-              onStopTracking={handleStopTrackingForApp}
-            />
+            <div key={card.identity.appRegistrationId} className="space-y-1">
+              <M2ChildAppMonitoringCard
+                card={card}
+                isExpanded={Boolean(expandedCardIds[card.identity.appRegistrationId])}
+                onToggleExpand={handleToggleCardExpand}
+                busyAction={
+                  busyCard?.appId === card.identity.appRegistrationId ? busyCard.action : null
+                }
+                onCopyApiAddress={async (target) => {
+                  const ok = await copyTextWithFallback(target.apiInfo.registeredEndpoint);
+                  flashNotice(
+                    ok,
+                    ok
+                      ? `Copied API address for ${target.identity.appName}.`
+                      : 'Clipboard permission unavailable.'
+                  );
+                }}
+                onDownloadApiText={(target) =>
+                  triggerTxtDownload(target.identity.appName, buildTextExport(target))
+                }
+                onDisconnect={handleDisconnectCard}
+                onReconnect={handleReconnectCard}
+                onRequestDelete={(target) => {
+                  setDeleteTarget(target);
+                  setDeleteReason('');
+                  setNeedsVaultUnlock(false);
+                  setVaultPassword('');
+                }}
+                onEditApp={(target) => openRegisterModal(target)}
+                onAuthorizeTracking={handleAuthorizeTrackingForApp}
+                onStopTracking={handleStopTrackingForApp}
+              />
+              <button
+                type="button"
+                onClick={() => setSelectedDashboardAppId(card.identity.appRegistrationId)}
+                className="w-full rounded-lg border border-slate-800 bg-slate-950/70 px-3 py-1.5 text-[11px] font-semibold text-cyan-300 hover:border-cyan-500/40 hover:bg-slate-900 transition-colors cursor-pointer"
+              >
+                Open Individual App Dashboard →
+              </button>
+            </div>
           ))}
         </div>
       )}

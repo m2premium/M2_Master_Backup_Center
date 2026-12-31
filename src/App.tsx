@@ -582,7 +582,7 @@ export default function App() {
   const [databaseConfigs, setDatabaseConfigs] = useState<DatabaseConfig[]>(INITIAL_DATABASE_CONFIGS);
   const [hierarchyTree, setHierarchyTree] = useState<HierarchyNode>(INITIAL_HIERARCHY);
   const [registryEntries, setRegistryEntries] = useState<RegistryEntry[]>(INITIAL_REGISTRY_ENTRIES);
-  const [applications, setApplications] = useState<PlatformApplication[]>(INITIAL_APPLICATIONS);
+  const [applications, setApplications] = useState<PlatformApplication[]>(INITIAL_APPLICATIONS.slice(0, 1));
   const [notifications, setNotifications] = useState<SystemNotification[]>(INITIAL_SYSTEM_NOTIFICATIONS);
 
   const addNotification = (type: 'info' | 'success' | 'warning' | 'error', message: string, title?: string) => {

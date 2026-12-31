@@ -3447,4 +3447,216 @@ a,
   }
 }
 
+/* ========================================================================= */
+/* M2 GLOBAL VISIBLE BORDER SYSTEM — BUTTONS, FUNCTIONS & TRACKING MODULE    */
+/* Ensures every button, input, select, card, KPI tile, and function stands  */
+/* out with crisp, theme-aware borders across dark and light skins.          */
+/* ========================================================================= */
 
+:root {
+  --m2-fn-border: rgba(245, 158, 11, 0.42);
+  --m2-fn-border-strong: rgba(251, 191, 36, 0.68);
+  --m2-fn-border-hover: rgba(252, 211, 77, 0.9);
+  --m2-fn-card-border: rgba(245, 158, 11, 0.36);
+}
+
+[data-theme="obsidian-copper"],
+[data-m2-theme-id="THEME-DEFAULT-001"],
+[data-module-skin="copper"],
+[data-app-skin="copper"] {
+  --m2-fn-border: rgba(234, 88, 12, 0.48);
+  --m2-fn-border-strong: rgba(251, 146, 60, 0.72);
+  --m2-fn-border-hover: rgba(253, 186, 116, 0.92);
+  --m2-fn-card-border: rgba(234, 88, 12, 0.42);
+}
+
+[data-theme="azure-pulse"],
+[data-m2-theme-id="THEME-AZURE-PULSE"],
+[data-module-skin="azure"],
+[data-app-skin="azure"] {
+  --m2-fn-border: rgba(14, 165, 233, 0.52);
+  --m2-fn-border-strong: rgba(56, 189, 248, 0.78);
+  --m2-fn-border-hover: rgba(125, 211, 252, 0.95);
+  --m2-fn-card-border: rgba(14, 165, 233, 0.44);
+}
+
+[data-theme="royal-violet"],
+[data-m2-theme-id="THEME-ROYAL-VIOLET"],
+[data-module-skin="violet"],
+[data-app-skin="violet"] {
+  --m2-fn-border: rgba(168, 85, 247, 0.52);
+  --m2-fn-border-strong: rgba(192, 132, 252, 0.78);
+  --m2-fn-border-hover: rgba(232, 121, 249, 0.95);
+  --m2-fn-card-border: rgba(168, 85, 247, 0.44);
+}
+
+[data-theme="solar-blaze"],
+[data-m2-theme-id="THEME-SOLAR-BLAZE"],
+[data-module-skin="solar"],
+[data-app-skin="solar"] {
+  --m2-fn-border: rgba(249, 115, 22, 0.52);
+  --m2-fn-border-strong: rgba(251, 191, 36, 0.78);
+  --m2-fn-border-hover: rgba(254, 240, 138, 0.95);
+  --m2-fn-card-border: rgba(249, 115, 22, 0.44);
+}
+
+[data-theme="enterprise-midnight"],
+[data-module-skin="jarvis"],
+[data-app-skin="jarvis"],
+[data-module-skin="black"],
+[data-module-skin="glass"] {
+  --m2-fn-border: rgba(56, 189, 248, 0.46);
+  --m2-fn-border-strong: rgba(34, 211, 238, 0.72);
+  --m2-fn-border-hover: rgba(103, 232, 249, 0.95);
+  --m2-fn-card-border: rgba(56, 189, 248, 0.36);
+}
+
+.m2-module-skin-white,
+[data-module-skin="white"] {
+  --m2-fn-border: rgba(37, 99, 235, 0.42);
+  --m2-fn-border-strong: rgba(37, 99, 235, 0.72);
+  --m2-fn-border-hover: rgba(29, 78, 216, 0.95);
+  --m2-fn-card-border: rgba(51, 65, 85, 0.32);
+}
+
+@layer base {
+  button:not(.border-0):not([data-no-border="true"]):not(.gm-style button),
+  a[role="button"]:not(.border-0):not([data-no-border="true"]),
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]):not(.border-0),
+  select:not(.border-0),
+  textarea:not(.border-0) {
+    border-style: solid;
+    border-width: 1px;
+    border-color: var(--m2-fn-border);
+  }
+
+  button:not(:disabled):not(.border-0):not([data-no-border="true"]):not(.gm-style button):hover,
+  a[role="button"]:not(.border-0):not([data-no-border="true"]):hover,
+  select:not(:disabled):hover,
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]):not([type="file"]):hover,
+  textarea:hover {
+    border-color: var(--m2-fn-border-hover);
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--m2-fn-border-strong);
+    outline-offset: 1px;
+  }
+}
+
+/* Strengthen ultra-faint dark-skin borders so every function & button pops clearly */
+.m2-module-skin-black .bg-slate-950,
+.m2-module-skin-black .bg-slate-900,
+[data-module-skin="black"] .bg-slate-950,
+[data-module-skin="black"] .bg-slate-900,
+.m2-module-skin-black .bg-slate-800,
+[data-module-skin="black"] .bg-slate-800,
+.m2-module-skin-glass .bg-slate-950,
+.m2-module-skin-glass .bg-slate-900,
+.m2-module-skin-glass .bg-slate-800,
+.m2-module-skin-glass .border-slate-800,
+.m2-module-skin-glass .border-slate-700,
+.m2-module-skin-golden .border-slate-800,
+.m2-module-skin-golden .border-slate-700,
+.m2-module-skin-golden .border-slate-700\/80 {
+  border-color: var(--m2-fn-card-border) !important;
+}
+
+.m2-module-skin-golden button:not(:disabled):not(.border-0):not([data-no-border="true"]),
+.m2-module-skin-black button:not(:disabled):not(.border-0):not([data-no-border="true"]),
+.m2-module-skin-glass button:not(:disabled):not(.border-0):not([data-no-border="true"]),
+.m2-module-skin-jarvis button:not(:disabled):not(.border-0):not([data-no-border="true"]),
+.m2-module-skin-copper button:not(:disabled):not(.border-0):not([data-no-border="true"]),
+.m2-module-skin-azure button:not(:disabled):not(.border-0):not([data-no-border="true"]),
+.m2-module-skin-violet button:not(:disabled):not(.border-0):not([data-no-border="true"]),
+.m2-module-skin-solar button:not(:disabled):not(.border-0):not([data-no-border="true"]) {
+  border-style: solid;
+  border-width: 1px;
+  border-color: var(--m2-fn-border);
+}
+
+.m2-module-skin-golden button:not(:disabled):not(.border-0):not([data-no-border="true"]):hover,
+.m2-module-skin-black button:not(:disabled):not(.border-0):not([data-no-border="true"]):hover,
+.m2-module-skin-glass button:not(:disabled):not(.border-0):not([data-no-border="true"]):hover,
+.m2-module-skin-jarvis button:not(:disabled):not(.border-0):not([data-no-border="true"]):hover,
+.m2-module-skin-copper button:not(:disabled):not(.border-0):not([data-no-border="true"]):hover,
+.m2-module-skin-azure button:not(:disabled):not(.border-0):not([data-no-border="true"]):hover,
+.m2-module-skin-violet button:not(:disabled):not(.border-0):not([data-no-border="true"]):hover,
+.m2-module-skin-solar button:not(:disabled):not(.border-0):not([data-no-border="true"]):hover {
+  border-color: var(--m2-fn-border-hover) !important;
+}
+
+/* Explicit high-clarity borders across the entire Tracking Module & Unified Sync Panel */
+#m2-child-tracking-api-section section,
+#m2-child-tracking-api-section article {
+  border: 1px solid rgba(56, 189, 248, 0.5) !important;
+}
+
+[data-m2-ecosystem-panel="true"],
+[aria-label="M2 Unified Tracking Ecosystem Synchronization"] {
+  border: 2px solid rgba(56, 189, 248, 0.72) !important;
+}
+
+[data-m2-ecosystem-panel="true"] [data-m2-eco-tile="true"] {
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-color: rgba(125, 211, 252, 0.52) !important;
+}
+
+[data-m2-ecosystem-panel="true"] button[data-m2-eco-mod="active"] {
+  border: 2px solid rgba(103, 232, 249, 0.95) !important;
+}
+
+[data-m2-ecosystem-panel="true"] button[data-m2-eco-mod="item"] {
+  border: 1px solid rgba(56, 189, 248, 0.55) !important;
+}
+
+#m2-child-tracking-api-section button:not(:disabled):not(.gm-style button),
+[aria-label="M2 Unified Tracking Ecosystem Synchronization"] button:not(:disabled) {
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-color: rgba(56, 189, 248, 0.58) !important;
+}
+
+#m2-child-tracking-api-section button:not(:disabled):not(.gm-style button):hover,
+[aria-label="M2 Unified Tracking Ecosystem Synchronization"] button:not(:disabled):hover {
+  border-color: rgba(165, 243, 252, 0.95) !important;
+}
+
+#m2-child-tracking-api-section input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+#m2-child-tracking-api-section select,
+#m2-child-tracking-api-section textarea {
+  border: 1px solid rgba(100, 116, 139, 0.72) !important;
+}
+
+#m2-child-tracking-api-section input:focus,
+#m2-child-tracking-api-section select:focus,
+#m2-child-tracking-api-section textarea:focus {
+  border-color: rgba(34, 211, 238, 0.92) !important;
+}
+
+/* Ensure subtle divider/accent buttons keep semantic border hues inside Tracking Module */
+#m2-child-tracking-api-section button.bg-rose-600,
+#m2-child-tracking-api-section button.bg-rose-500,
+#m2-child-tracking-api-section button[class*="text-rose-"] {
+  border-color: rgba(251, 113, 133, 0.65) !important;
+}
+
+#m2-child-tracking-api-section button.bg-emerald-600,
+#m2-child-tracking-api-section button[class*="text-emerald-"] {
+  border-color: rgba(52, 211, 153, 0.65) !important;
+}
+
+#m2-child-tracking-api-section button.bg-amber-600,
+#m2-child-tracking-api-section button[class*="text-amber-"] {
+  border-color: rgba(251, 191, 36, 0.65) !important;
+}
+
+#m2-child-tracking-api-section button.bg-cyan-600,
+#m2-child-tracking-api-section button.bg-cyan-500 {
+  border-color: rgba(165, 243, 252, 0.85) !important;
+}

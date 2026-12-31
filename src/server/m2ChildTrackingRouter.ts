@@ -34,10 +34,18 @@ import {
 } from './m2MasterApiFoundationService';
 import { M2MasterPersistentStore } from './m2MasterPersistentStore';
 import { m2AuthoritativeModuleRegistryService } from '../services/m2AuthoritativeModuleRegistryService';
+import {
+  M2FatherTrackerAccessService,
+  defaultFatherTrackerAccessService,
+} from './m2FatherTrackerAccessService';
+import { m2TrackingEcosystemEventBus } from '../services/m2TrackingEcosystemSync';
 
 export interface M2ChildTrackingRouterDeps {
   requireOwnerAuth: (req: Request, res: Response, next: NextFunction) => void;
   ownerEmail: string;
+  accessService?: M2FatherTrackerAccessService;
+  strictAccess?: boolean;
+  strictIdentity?: boolean;
 }
 
 const serverStartMs = Date.now();
@@ -59,6 +67,112 @@ function extractBearerToken(req: Request): string | undefined {
 export function createM2ChildTrackingRouter(deps: M2ChildTrackingRouterDeps): express.Router {
   const router = express.Router();
   const { requireOwnerAuth, ownerEmail } = deps;
+  const accessService = deps.accessService || defaultFatherTrackerAccessService;
+  const strictAccess = Boolean(deps.strictAccess);
+  const strictIdentity = Boolean(deps.strictIdentity);
+
+  const getAccessClientKey = (req: Request): string => {
+    const fwd = req.headers['x-forwarded-for'];
+    const ip =
+      typeof fwd === 'string' && fwd.trim()
+        ? fwd.split(',')[0].trim()
+        : req.ip || 'unknown';
+    return `tracker-access:${ip}`;
+  };
+
+  const extractTrackerSessionToken = (req: Request): string | null => {
+    const explicit = req.headers['x-m2-tracker-session'];
+    if (typeof explicit === 'string' && explicit.trim().startsWith('m2ft_')) {
+      return explicit.trim();
+    }
+    const auth = req.headers.authorization;
+    if (typeof auth === 'string' && auth.startsWith('Bearer m2ft_')) {
+      return auth.slice(7).trim();
+    }
+    return null;
+  };
+
+  const requireTrackerAccess = (req: Request, res: Response, next: NextFunction) => {
+    if (!strictAccess && !accessService.isConfigured()) {
+      return next();
+    }
+    const sessionToken = extractTrackerSessionToken(req);
+    const verified = accessService.verifySession(sessionToken, true);
+    if (!verified) {
+      res.setHeader('Cache-Control', 'no-store');
+      return res.status(401).json({
+        success: false,
+        reasonCode: accessService.isConfigured()
+          ? 'TRACKER_LOCKED'
+          : 'TRACKER_SETUP_REQUIRED',
+        error: accessService.isConfigured()
+          ? 'Father Tracking Module is locked. Unlock with the module access password.'
+          : 'Father Tracking Module access password has not been configured yet.',
+      });
+    }
+    next();
+  };
+
+  // =========================================================================
+  // FATHER TRACKING MODULE PROTECTED ACCESS ROUTES (/access/*)
+  // Zero password exposure. Salted scrypt verification, lockout, 5-min idle TTL.
+  // =========================================================================
+  router.get('/access/status', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const token = extractTrackerSessionToken(req);
+    res.json({
+      success: true,
+      ...accessService.getStatus(getAccessClientKey(req), token),
+    });
+  });
+
+  router.post('/access/setup', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const result = accessService.claimInitialPassword(
+      req.body?.password,
+      getAccessClientKey(req)
+    );
+    res.status(result.statusCode).json(result);
+  });
+
+  router.post('/access/unlock', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const result = accessService.unlock(
+      req.body?.password,
+      getAccessClientKey(req)
+    );
+    res.status(result.statusCode).json(result);
+  });
+
+  router.get('/access/session', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const token = extractTrackerSessionToken(req);
+    const verified = accessService.verifySession(token, true);
+    if (!verified) {
+      return res.status(401).json({
+        success: false,
+        authenticated: false,
+        error: 'Session locked or expired due to inactivity.',
+      });
+    }
+    res.json({
+      success: true,
+      authenticated: true,
+      expiresAt: new Date(verified.expiresAt).toISOString(),
+      inactivityTimeoutSeconds: Math.round(verified.inactivityTimeoutMs / 1000),
+    });
+  });
+
+  router.post('/access/lock', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const token = extractTrackerSessionToken(req);
+    accessService.lock(token);
+    res.json({
+      success: true,
+      authenticated: false,
+      message: 'Father Tracking Module locked. Background tracking services remain active.',
+    });
+  });
 
   // Phase 7: Sliding-window rate limiter middleware
   router.use((req: Request, res: Response, next: NextFunction) => {
@@ -163,7 +277,7 @@ export function createM2ChildTrackingRouter(deps: M2ChildTrackingRouterDeps): ex
   });
 
   // 5. PUT /config — Father-Protected Central Configuration Mutation
-  router.put('/config', requireOwnerAuth, (req, res) => {
+  router.put('/config', requireOwnerAuth, requireTrackerAccess, (req, res) => {
     const result = m2UniversalChildTrackingApiProvider.updateApiConfig(
       req.body || {},
       ownerEmail,
@@ -253,15 +367,89 @@ export function createM2ChildTrackingRouter(deps: M2ChildTrackingRouterDeps): ex
     return cfg.activeEndpoint.replace(/\/+$/, '');
   };
 
+  // POST /registration/challenge — Issue single-use CSPRNG challenge for trusted-source manifest verification
+  router.post('/registration/challenge', (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const packageHint =
+      typeof req.body?.packageId === 'string' ? req.body.packageId : undefined;
+    const challenge = accessService.issueRegistrationChallenge(packageHint);
+    res.status(201).json({
+      success: true,
+      challenge: {
+        challengeId: challenge.challengeId,
+        nonce: challenge.nonce,
+        expiresAt: new Date(challenge.expiresAt).toISOString(),
+      },
+    });
+  });
+
+  // Helper: verifies either an unlocked Tracker Admin Session OR a signed trusted-source registration challenge
+  const verifyAdminOrChallengeSource = (
+    req: Request,
+    rawPayloadString: string
+  ): {
+    authorized: boolean;
+    statusCode?: number;
+    error?: string;
+    reasonCode?: string;
+    method?: 'CHALLENGE_HMAC' | 'ADMIN_SESSION';
+  } => {
+    const challengeId = req.headers['x-m2-challenge-id'];
+    const challengeNonce = req.headers['x-m2-challenge-nonce'];
+    const signatureHex = req.headers['x-m2-manifest-signature'];
+
+    if (
+      typeof challengeId === 'string' &&
+      typeof challengeNonce === 'string' &&
+      typeof signatureHex === 'string'
+    ) {
+      const check = accessService.verifyAndConsumeChallenge({
+        challengeId,
+        nonce: challengeNonce,
+        signatureHex,
+        rawPayloadString,
+      });
+      if (!check.valid) {
+        return {
+          authorized: false,
+          statusCode: 403,
+          reasonCode: 'UNTRUSTED_MANIFEST_SOURCE',
+          error: check.reason || 'Manifest source authentication failed.',
+        };
+      }
+      return { authorized: true, method: 'CHALLENGE_HMAC' };
+    }
+
+    if (!strictAccess && !accessService.isConfigured()) {
+      return { authorized: true, method: 'ADMIN_SESSION' };
+    }
+
+    const sessionToken = extractTrackerSessionToken(req);
+    const verified = accessService.verifySession(sessionToken, true);
+    if (!verified) {
+      return {
+        authorized: false,
+        statusCode: 401,
+        reasonCode: accessService.isConfigured() ? 'TRACKER_LOCKED' : 'TRACKER_SETUP_REQUIRED',
+        error: 'Unlock the Father Tracking Module or provide a valid signed registration challenge.',
+      };
+    }
+    return { authorized: true, method: 'ADMIN_SESSION' };
+  };
+
   // POST /registration/validate — Validate & preview single or bulk JSON without writing
-  router.post('/registration/validate', (req, res) => {
+  router.post('/registration/validate', requireTrackerAccess, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
     const rawPayload =
       typeof req.body?.rawJson === 'string'
         ? req.body.rawJson
         : req.body?.payload !== undefined
         ? req.body.payload
         : req.body;
-    const report = m2UniversalChildTrackingApiProvider.validateAndPreviewJsonImport(rawPayload);
+    const report = m2UniversalChildTrackingApiProvider.validateAndPreviewJsonImport(rawPayload, {
+      strictOwnerOrgValidation: strictIdentity,
+      trustedSourceVerified: true,
+    });
     res.status(report.syntaxValid ? 200 : 400).json({
       success: report.syntaxValid,
       report,
@@ -271,6 +459,15 @@ export function createM2ChildTrackingRouter(deps: M2ChildTrackingRouterDeps): ex
   // POST /registration/manual — Single app registration through Central Registration Engine
   router.post('/registration/manual', (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    const rawStr = JSON.stringify(req.body || {});
+    const authCheck = verifyAdminOrChallengeSource(req, rawStr);
+    if (!authCheck.authorized) {
+      return res.status(authCheck.statusCode || 401).json({
+        success: false,
+        reasonCode: authCheck.reasonCode,
+        error: authCheck.error,
+      });
+    }
     const apiBaseEndpoint = resolveRequestApiBaseEndpoint(req);
     const result = m2UniversalChildTrackingApiProvider.registerAppCentral(
       req.body || {},
@@ -280,6 +477,9 @@ export function createM2ChildTrackingRouter(deps: M2ChildTrackingRouterDeps): ex
         apiBaseEndpoint,
         generateOneTimeToken: generateNodeOneTimeToken,
         hashTokenSha256: hashNodeSha256Hex,
+        strictOwnerOrgValidation: strictIdentity,
+        trustedSourceVerified: true,
+        trustedSourceMethod: authCheck.method,
       }
     );
     if (!result.success) {
@@ -298,6 +498,16 @@ export function createM2ChildTrackingRouter(deps: M2ChildTrackingRouterDeps): ex
         : req.body?.payload !== undefined
         ? req.body.payload
         : req.body;
+    const rawStr =
+      typeof rawPayload === 'string' ? rawPayload : JSON.stringify(rawPayload ?? {});
+    const authCheck = verifyAdminOrChallengeSource(req, rawStr);
+    if (!authCheck.authorized) {
+      return res.status(authCheck.statusCode || 401).json({
+        success: false,
+        reasonCode: authCheck.reasonCode,
+        error: authCheck.error,
+      });
+    }
     const fileName =
       typeof req.body?.fileName === 'string' ? req.body.fileName.slice(0, 120) : undefined;
 
@@ -307,6 +517,9 @@ export function createM2ChildTrackingRouter(deps: M2ChildTrackingRouterDeps): ex
       apiBaseEndpoint,
       generateOneTimeToken: generateNodeOneTimeToken,
       hashTokenSha256: hashNodeSha256Hex,
+      strictOwnerOrgValidation: strictIdentity,
+      trustedSourceVerified: true,
+      trustedSourceMethod: authCheck.method,
     });
     if (result.syntaxError) {
       return res.status(400).json({
@@ -317,6 +530,17 @@ export function createM2ChildTrackingRouter(deps: M2ChildTrackingRouterDeps): ex
       });
     }
     res.status(result.success ? 201 : 409).json(result);
+  });
+
+  // POST /registration/:appId/recover — Safe update/recovery preserving original M2 App ID
+  router.post('/registration/:appId/recover', requireTrackerAccess, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const result = m2UniversalChildTrackingApiProvider.recoverOrUpdateExistingRegistration(
+      req.params.appId,
+      req.body || {},
+      ownerEmail || 'Owner Super Admin'
+    );
+    res.status(result.statusCode).json(result);
   });
 
   // POST /registration/pair — Authenticated Child App one-time token pairing exchange
@@ -369,12 +593,88 @@ export function createM2ChildTrackingRouter(deps: M2ChildTrackingRouterDeps): ex
   });
 
   // GET /registration/history — Sanitized registration audit trail & bulk import batch summaries
-  router.get('/registration/history', (req, res) => {
+  router.get('/registration/history', requireTrackerAccess, (req, res) => {
     const limit = Math.min(200, Math.max(1, Number(req.query.limit) || 50));
     res.json({
       success: true,
       history: m2UniversalChildTrackingApiProvider.getRegistrationHistory(limit),
       batches: m2UniversalChildTrackingApiProvider.getImportBatches(25),
+    });
+  });
+
+  // GET /maps/markers — Real, valid, consent-permitted geolocation markers (protected admin view)
+  router.get('/maps/markers', requireTrackerAccess, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.json({
+      success: true,
+      ...m2UniversalChildTrackingApiProvider.getMapMarkersData(),
+    });
+  });
+
+  // =========================================================================
+  // UNIFIED TRACKING ECOSYSTEM SYNC (/ecosystem/state & /ecosystem/events SSE)
+  // Single authoritative state across Dashboard, Control Panel, Child Tracker,
+  // Global Communication, and Satellite — ZERO secrets exposed.
+  // =========================================================================
+  router.get('/ecosystem/state', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const persistence = accessService.getPersistenceStats();
+    const googleMapsConfigured = Boolean(process.env.VITE_GOOGLE_MAPS_API_KEY?.trim());
+    const snapshot = m2UniversalChildTrackingApiProvider.getEcosystemSnapshot({
+      googleMapsConfigured,
+      durablePersistenceEnabled: persistence.durablePersistenceEnabled,
+    });
+    res.json({
+      success: true,
+      snapshot,
+      persistence,
+    });
+  });
+
+  router.get('/ecosystem/events', (req, res) => {
+    res.setHeader('Content-Type', 'text/event-stream');
+    res.setHeader('Cache-Control', 'no-store, no-transform');
+    res.setHeader('Connection', 'keep-alive');
+    res.setHeader('X-Accel-Buffering', 'no');
+    if (typeof (res as any).flushHeaders === 'function') {
+      (res as any).flushHeaders();
+    }
+
+    const sendEvent = (eventName: string, payload: unknown) => {
+      try {
+        res.write(`event: ${eventName}\n`);
+        res.write(`data: ${JSON.stringify(payload)}\n\n`);
+      } catch {
+        // Ignore broken pipe writes
+      }
+    };
+
+    const persistence = accessService.getPersistenceStats();
+    const initialSnap = m2UniversalChildTrackingApiProvider.getEcosystemSnapshot({
+      googleMapsConfigured: Boolean(process.env.VITE_GOOGLE_MAPS_API_KEY?.trim()),
+      durablePersistenceEnabled: persistence.durablePersistenceEnabled,
+    });
+    sendEvent('connected', {
+      revision: initialSnap.revision,
+      generatedAt: initialSnap.generatedAt,
+      statusHeadline: initialSnap.statusHeadline,
+    });
+
+    const unsubscribe = m2TrackingEcosystemEventBus.subscribe((evt) => {
+      sendEvent('ecosystem_event', evt);
+    });
+
+    const keepaliveTimer = setInterval(() => {
+      try {
+        res.write(': keepalive\n\n');
+      } catch {
+        clearInterval(keepaliveTimer);
+      }
+    }, 25000);
+
+    req.on('close', () => {
+      clearInterval(keepaliveTimer);
+      unsubscribe();
     });
   });
 
@@ -460,6 +760,11 @@ export function createM2ChildTrackingRouter(deps: M2ChildTrackingRouterDeps): ex
 
     const result = m2UniversalChildTrackingApiProvider.listChildAppsMonitoringCards({
       status: typeof req.query.status === 'string' ? req.query.status : undefined,
+      platform: typeof req.query.platform === 'string' ? req.query.platform : undefined,
+      environment: typeof req.query.environment === 'string' ? req.query.environment : undefined,
+      registeredFrom:
+        typeof req.query.registeredFrom === 'string' ? req.query.registeredFrom : undefined,
+      registeredTo: typeof req.query.registeredTo === 'string' ? req.query.registeredTo : undefined,
       search: typeof req.query.search === 'string' ? req.query.search : undefined,
       sort: (req.query.sort as any) || undefined,
       appRegistrationIdScope: scopedAppId,
@@ -471,6 +776,13 @@ export function createM2ChildTrackingRouter(deps: M2ChildTrackingRouterDeps): ex
       syncHealth: m2AuthoritativeModuleRegistryService.getSyncHealthStatus(),
       apps: result.apps,
     });
+  });
+
+  // GET /apps/:appId/dashboard — Complete Individual Child App Dashboard (19 required fields + histories)
+  router.get('/apps/:appId/dashboard', requireTrackerAccess, (req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    const result = m2UniversalChildTrackingApiProvider.getIndividualAppDashboard(req.params.appId);
+    res.status(result.statusCode).json(result);
   });
 
   // 8. GET /apps/:appId — View Child App Details + Monitoring Card

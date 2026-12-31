@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "savedAt": "2026-12-31T09:16:32.631Z",
+  "sessions": [
+    {
+      "tokenHash": "892f521368bfaae214fdde464432be067e8e65c155a8dda44b9d392407e736a1",
+      "createdAt": 1798708294787,
+      "lastActivityAt": 1798708592631,
+      "expiresAt": 1798708892631,
+      "inactivityTimeoutMs": 300000,
+      "clientKey": "tracker-access:102.91.96.42"
+    }
+  ],
+  "challenges": []
+}

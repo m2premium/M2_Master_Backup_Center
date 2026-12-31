@@ -174,10 +174,10 @@ export const M2ChildAppMonitoringCard: React.FC<M2ChildAppMonitoringCardProps> =
   return (
     <article
       data-testid={`child-app-card-${identity.appRegistrationId}`}
-      className="w-full min-w-0 rounded-xl border border-blue-400/12 bg-slate-900/90 flex flex-col overflow-hidden"
+      className="w-full min-w-0 rounded-xl border border-cyan-500/45 hover:border-cyan-400/80 bg-slate-900/90 flex flex-col overflow-hidden transition-colors"
     >
       {/* COMPACT CARD HEADER: Child App Name, M2 ID & Online / Offline Status */}
-      <div className="px-3.5 py-2.5 border-b border-slate-800/80 flex items-start justify-between gap-2.5">
+      <div className="px-3.5 py-2.5 border-b border-slate-700/90 flex items-start justify-between gap-2.5">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
             <h3 className="text-sm font-semibold text-slate-100 truncate">
@@ -428,6 +428,15 @@ export const M2ChildAppMonitoringCard: React.FC<M2ChildAppMonitoringCardProps> =
                       {identity.category || '—'} · {identity.owner || '—'}
                     </span>
                   </div>
+                  {(identity.organization || identity.manifestSchemaVersion) && (
+                    <div>
+                      <span className="text-[10px] text-slate-500 block">Org / Schema</span>
+                      <span className="font-mono text-slate-300 break-words">
+                        {identity.organization || '—'}
+                        {identity.manifestSchemaVersion ? ` · v${identity.manifestSchemaVersion}` : ''}
+                      </span>
+                    </div>
+                  )}
                 </div>
                 {identity.appUrl && (
                   <div className="truncate">

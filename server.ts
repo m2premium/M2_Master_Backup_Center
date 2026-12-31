@@ -201,6 +201,7 @@ import {
   MasterPushNotificationPayload,
   startGeofenceAlertBackgroundJob,
 } from './src/server/m2ChildTrackingRouter.js';
+import { defaultFatherTrackerAccessService } from './src/server/m2FatherTrackerAccessService.js';
 import { createM2MasterApiRouter } from './src/server/m2MasterApiRouter.js';
 import { createM2ChildControlPanelRouter } from './src/server/m2ChildControlPanelRouter.js';
 import { createM2EcosystemRouter } from './src/server/m2EcosystemRouter.js';
@@ -6277,6 +6278,9 @@ async function startServer() {
     createM2ChildTrackingRouter({
       requireOwnerAuth,
       ownerEmail: ownerProfile.email,
+      accessService: defaultFatherTrackerAccessService,
+      strictAccess: true,
+      strictIdentity: true,
     })
   );
 

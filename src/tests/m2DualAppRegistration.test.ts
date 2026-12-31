@@ -5,7 +5,10 @@
 import assert from 'node:assert/strict';
 import express from 'express';
 import http from 'node:http';
+import path from 'node:path';
+import os from 'node:os';
 import { createM2ChildTrackingRouter } from '../server/m2ChildTrackingRouter';
+import { M2FatherTrackerAccessService } from '../server/m2FatherTrackerAccessService';
 import { m2UniversalChildTrackingApiProvider } from '../services/m2UniversalChildTrackingApiProvider';
 
 async function runTests() {
@@ -28,9 +31,18 @@ async function runTests() {
     next();
   };
 
+  const isolatedAccess = new M2FatherTrackerAccessService({
+    credentialFilePath: path.join(os.tmpdir(), `m2-dual-test-none-${Date.now()}.json`),
+    runtimeFilePath: path.join(os.tmpdir(), `m2-dual-test-rt-${Date.now()}.json`),
+    persistToDisk: false,
+  });
   app.use(
     '/api/m2-child-tracking',
-    createM2ChildTrackingRouter({ requireOwnerAuth, ownerEmail: OWNER_EMAIL })
+    createM2ChildTrackingRouter({
+      requireOwnerAuth,
+      ownerEmail: OWNER_EMAIL,
+      accessService: isolatedAccess,
+    })
   );
 
   const server = http.createServer(app);
@@ -222,9 +234,11 @@ async function runTests() {
     const singleJsonBody = await singleJsonRes.json();
     assert.equal(singleJsonBody.success, true);
     assert.equal(singleJsonBody.batch.registeredRecords, 1);
-    assert.equal(singleJsonBody.batch.results[0].appRegistrationId, 'M2-DUAL-JSON-SINGLE');
-    createdAppIds.push('M2-DUAL-JSON-SINGLE');
-    console.log('[PASS] 2. Single-app JSON import');
+    const singleJsonId = singleJsonBody.batch.results[0].appRegistrationId as string;
+    assert.ok(singleJsonId && singleJsonId.startsWith('M2-CA-'));
+    assert.notEqual(singleJsonId, 'M2-DUAL-JSON-SINGLE');
+    createdAppIds.push(singleJsonId);
+    console.log('[PASS] 2. Single-app JSON import (Master-assigned M2-CA-* ID)');
 
     // 3. Bulk JSON import (valid + invalid + duplicate mix)
     const bulkRes = await fetch(`${baseUrl}/registration/import`, {
@@ -302,7 +316,11 @@ async function runTests() {
     assert.equal(bulkBody.batch.invalidRecords, 1);
     assert.equal(bulkBody.batch.duplicateRecords, 2);
     assert.equal(bulkBody.connectors.length, 2);
-    createdAppIds.push('M2-DUAL-BULK-001', 'M2-DUAL-BULK-002');
+    const registeredBulkIds = bulkBody.batch.results
+      .filter((r: any) => r.status === 'REGISTERED' && r.appRegistrationId)
+      .map((r: any) => r.appRegistrationId as string);
+    assert.equal(registeredBulkIds.length, 2);
+    createdAppIds.push(...registeredBulkIds);
     console.log('[PASS] 3. Bulk JSON import (independent processing + invalid/duplicate skip)');
 
     // 4. Invalid JSON syntax
@@ -341,7 +359,7 @@ async function runTests() {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        appId: 'M2-DUAL-JSON-SINGLE',
+        appId: singleJsonId,
         appName: 'Dup ID Test',
         packageId: 'com.m2.dual.unique.pkg1',
         platform: 'Android',
@@ -427,7 +445,7 @@ async function runTests() {
     assert.ok(appsBody.summary.connectorActiveApps >= 3);
 
     const jsonCard = appsBody.apps.find(
-      (c: any) => c.identity.appRegistrationId === 'M2-DUAL-JSON-SINGLE'
+      (c: any) => c.identity.appRegistrationId === singleJsonId
     );
     assert.ok(jsonCard);
     assert.equal(jsonCard.identity.registrationSource, 'JSON_IMPORT');

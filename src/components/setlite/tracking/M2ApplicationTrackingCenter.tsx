@@ -87,7 +87,7 @@ export const M2ApplicationTrackingCenter: React.FC<M2ApplicationTrackingCenterPr
     m2ApplicationIdentityService.getIncidents()
   );
 
-  // Sync state with m2ApplicationIdentityService
+  // Sync incidents (and newly registered real apps) with m2ApplicationIdentityService
   useEffect(() => {
     const unsubscribe = m2ApplicationIdentityService.subscribe((apps, incs) => {
       setIncidents([...incs]);

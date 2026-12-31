@@ -22,6 +22,7 @@ import {
   Crosshair,
   Sliders,
   CheckCircle2,
+  Clock,
   ExternalLink,
   X,
   Info,
@@ -48,22 +49,60 @@ import { SetliteLifecycleManager } from './SetliteLifecycleManager';
 import { M2ApplicationTrackingCenter } from './tracking/M2ApplicationTrackingCenter';
 import { M2FatherChildSyncContractView } from './tracking/M2FatherChildSyncContractView';
 import { M2GlobalCommunicationChannelView } from './tracking/M2GlobalCommunicationChannelView';
+import { M2TrackingEcosystemSyncPanel } from '../common/M2TrackingEcosystemSyncPanel';
 import { M2ModuleHeroCard } from '../common/M2ModuleHeroCard';
 import { m2AuthoritativeModuleRegistryService } from '../../services/m2AuthoritativeModuleRegistryService';
+import {
+  SETLITE_STANDBY_TEST_APP_ID,
+  isSetliteMockOrExcludedApp,
+  isSetliteProductionMode,
+} from '../../services/m2ApplicationIdentityService';
 import type { M2TrackedApplication } from '../../types/m2TrackingTypes';
 
 function mergePart2AppsIntoSetlite(baseApps: M2TrackedApplication[]): M2TrackedApplication[] {
+  const isProd = isSetliteProductionMode();
   const part2 = m2AuthoritativeModuleRegistryService.getPart2UniversalApps();
-  const baseById = new Map<string, M2TrackedApplication>(baseApps.map((a) => [a.id, a]));
-  const templateApp = baseApps[0];
-  if (!templateApp) return baseApps;
+  const templateApp =
+    baseApps.find((a) => a.id === SETLITE_STANDBY_TEST_APP_ID) ||
+    baseApps[0] ||
+    INITIAL_SETLITE_STATE.applications?.[0];
 
-  const merged: M2TrackedApplication[] = baseApps.filter(
-    (a) => !m2AuthoritativeModuleRegistryService.isApplicationDeleted(a.id)
-  );
+  const merged: M2TrackedApplication[] = [];
+
+  // Keep only real (non-mock) apps from baseApps that haven't been deleted
+  for (const a of baseApps) {
+    if (
+      !isSetliteMockOrExcludedApp(a.id) &&
+      !m2AuthoritativeModuleRegistryService.isApplicationDeleted(a.id)
+    ) {
+      merged.push(a);
+    }
+  }
+
+  // In dev/preview only, keep exactly 1 standby test app; in production keep 0 test apps
+  if (!isProd && templateApp) {
+    const standbySource =
+      INITIAL_SETLITE_STATE.applications?.find((a) => a.id === SETLITE_STANDBY_TEST_APP_ID) ||
+      templateApp;
+    merged.push({
+      ...standbySource,
+      name: `${standbySource.name.replace(/\s*\[TEST STANDBY\]$/i, '')} [TEST STANDBY]`,
+      onlineStatus: 'STANDBY',
+      healthStatus: 'HEALTHY',
+      lastManagementAction: 'Standby test node — awaiting new app registration',
+    });
+  }
+
+  const existingIds = new Set(merged.map((m) => m.id.trim().toUpperCase()));
   let seq = 1900;
 
   for (const auth of part2) {
+    const normalizedId = (auth.appId || '').trim().toUpperCase();
+    // Skip all seeded mock/test entries so only real newly registered apps merge in
+    if (isSetliteMockOrExcludedApp(normalizedId)) {
+      continue;
+    }
+
     const mappedOnline: M2TrackedApplication['onlineStatus'] =
       auth.operationalState.healthStatus === 'ONLINE'
         ? 'ONLINE'
@@ -77,12 +116,11 @@ function mergePart2AppsIntoSetlite(baseApps: M2TrackedApplication[]): M2TrackedA
         ? 'CRITICAL'
         : 'DEGRADED';
 
-    const existing = baseById.get(auth.appId);
-    if (existing) {
-      const idx = merged.findIndex((m) => m.id === auth.appId);
+    if (existingIds.has(normalizedId)) {
+      const idx = merged.findIndex((m) => m.id.trim().toUpperCase() === normalizedId);
       if (idx !== -1) {
         merged[idx] = {
-          ...existing,
+          ...merged[idx],
           name: auth.appName,
           appVersion: auth.currentVersion,
           onlineStatus: mappedOnline,
@@ -90,7 +128,7 @@ function mergePart2AppsIntoSetlite(baseApps: M2TrackedApplication[]): M2TrackedA
           lastSyncTimestamp: auth.updatedAt,
         };
       }
-    } else {
+    } else if (templateApp) {
       merged.unshift({
         ...templateApp,
         id: auth.appId,
@@ -112,6 +150,7 @@ function mergePart2AppsIntoSetlite(baseApps: M2TrackedApplication[]): M2TrackedA
         lastManagementAction: `Synced from Unified Registry (${auth.applicationOrigin})`,
         tags: [...(auth.tags || []), auth.applicationOrigin],
       });
+      existingIds.add(normalizedId);
     }
   }
   return merged;
@@ -129,7 +168,10 @@ export const SetliteModuleView: React.FC<SetliteModuleViewProps> = ({
   onUpdateState,
   onNavigateToTab,
 }) => {
-  const [state, setState] = useState<SetliteModuleState>(initialState);
+  const [state, setState] = useState<SetliteModuleState>(() => ({
+    ...initialState,
+    applications: mergePart2AppsIntoSetlite(initialState.applications || []),
+  }));
   const [isWatchingGps, setIsWatchingGps] = useState<boolean>(false);
   const [watchId, setWatchId] = useState<number | null>(null);
   const [accuracyScore, setAccuracyScore] = useState<number>(98);
@@ -431,6 +473,58 @@ export const SetliteModuleView: React.FC<SetliteModuleViewProps> = ({
           </div>
         }
       />
+
+      <M2TrackingEcosystemSyncPanel
+        activeModule="SATELLITE"
+        onNavigateToTab={onNavigateToTab}
+        compact
+      />
+
+      {(() => {
+        const currentApps = state.applications || [];
+        const realAppsCount = currentApps.filter((a) => !isSetliteMockOrExcludedApp(a.id)).length;
+        const isAwaitingRealApps = realAppsCount === 0;
+        return (
+          <div
+            className={`px-4 py-2.5 rounded-xl border-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+              isAwaitingRealApps
+                ? 'bg-amber-950/35 border-amber-400/70 text-amber-100'
+                : 'bg-emerald-950/35 border-emerald-400/70 text-emerald-100'
+            }`}
+          >
+            <div className="flex items-center gap-2.5">
+              {isAwaitingRealApps ? (
+                <Clock className="h-4 w-4 text-amber-300 shrink-0" />
+              ) : (
+                <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0" />
+              )}
+              <div className="text-xs font-mono">
+                <span className="font-black uppercase tracking-wider">
+                  {isAwaitingRealApps
+                    ? 'AWAITING NEW APP REGISTRATION'
+                    : `${realAppsCount} REAL APP${realAppsCount === 1 ? '' : 'S'} REGISTERED`}
+                </span>
+                <span className="ml-2 text-[11px] opacity-90">
+                  {isAwaitingRealApps
+                    ? currentApps.length > 0
+                      ? `Satellite test entries reduced to ${currentApps.length} standby node. Newly registered applications will appear here automatically.`
+                      : 'Zero test entries loaded in production. Waiting for the first real application registration.'
+                    : 'Synchronized with the M2 Master central registry.'}
+                </span>
+              </div>
+            </div>
+            <span
+              className={`text-[10px] font-mono font-bold px-2.5 py-1 rounded-lg border whitespace-nowrap ${
+                isAwaitingRealApps
+                  ? 'bg-amber-500/15 border-amber-400/70 text-amber-200'
+                  : 'bg-emerald-500/15 border-emerald-400/70 text-emerald-200'
+              }`}
+            >
+              {isAwaitingRealApps ? 'STANDBY QUEUE ACTIVE' : 'LIVE REGISTRY SYNC'}
+            </span>
+          </div>
+        );
+      })()}
 
       {/* Real Source Feed Connection & Sub-Navigation */}
       <div className="bg-slate-900/60 border border-slate-800/80 rounded-2xl p-4 sm:p-5 shadow-lg">

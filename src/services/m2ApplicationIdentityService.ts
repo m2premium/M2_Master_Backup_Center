@@ -22,6 +22,78 @@ import {
   generateNextChildRegistrationNumber,
 } from '../data/m2TrackingData';
 
+export const SETLITE_STANDBY_TEST_APP_ID = 'APP-1850';
+export const SETLITE_MOCK_APP_IDS = new Set<string>(
+  INITIAL_TRACKED_APPLICATIONS.map((a) => a.id.trim().toUpperCase())
+);
+const SETLITE_SHARED_EXCLUDED_MOCK_IDS = new Set<string>([
+  'PROJ-M2-NEXUS-01',
+  'PROJ-FLEET-MOBILE-02',
+  'PROJ-QUANTUM-GW-03',
+  'PROJ-AERO-DESKTOP-04',
+  'CHILD-APP-001',
+  'CHILD-APP-002',
+  'CHILD-APP-003',
+  'M2-CA-1001',
+  'M2-CA-1002',
+]);
+
+export function isSetliteProductionMode(): boolean {
+  if (typeof process !== 'undefined' && process.env) {
+    if (
+      process.env.NODE_ENV === 'production' ||
+      process.env.M2_TRACKING_DEPLOYED === 'true'
+    ) {
+      return true;
+    }
+  }
+  try {
+    const viteEnv = (import.meta as any)?.env;
+    if (viteEnv?.PROD === true || viteEnv?.MODE === 'production') {
+      return true;
+    }
+  } catch {
+    // Ignore in environments without import.meta.env
+  }
+  return false;
+}
+
+export function isSetliteMockOrExcludedApp(appId: string): boolean {
+  const id = (appId || '').trim().toUpperCase();
+  if (!id) return true;
+  return SETLITE_MOCK_APP_IDS.has(id) || SETLITE_SHARED_EXCLUDED_MOCK_IDS.has(id);
+}
+
+function getDefaultSetliteSeedApps(isProd: boolean): M2TrackedApplication[] {
+  if (isProd || INITIAL_TRACKED_APPLICATIONS.length === 0) {
+    return [];
+  }
+  const standby =
+    INITIAL_TRACKED_APPLICATIONS.find((a) => a.id === SETLITE_STANDBY_TEST_APP_ID) ||
+    INITIAL_TRACKED_APPLICATIONS[0];
+  return [
+    {
+      ...standby,
+      name: `${standby.name.replace(/\s*\[TEST STANDBY\]$/i, '')} [TEST STANDBY]`,
+      onlineStatus: 'STANDBY',
+      healthStatus: 'HEALTHY',
+      lastManagementAction: 'Standby test node — awaiting new app registration',
+    },
+  ];
+}
+
+function filterSetliteApplicationsForEnvironment(
+  apps: M2TrackedApplication[],
+  isProd: boolean
+): M2TrackedApplication[] {
+  const realApps = apps.filter((a) => !isSetliteMockOrExcludedApp(a.id));
+  if (isProd) {
+    return realApps;
+  }
+  const standbyDefaults = getDefaultSetliteSeedApps(false);
+  return [...realApps, ...standbyDefaults];
+}
+
 export interface RegistrationRequest {
   name: string;
   packageIdentity: string;
@@ -84,8 +156,9 @@ export class M2ApplicationIdentityService {
   }
 
   private loadState() {
+    const isProd = isSetliteProductionMode();
     if (typeof window === 'undefined') {
-      this.applications = [...INITIAL_TRACKED_APPLICATIONS];
+      this.applications = getDefaultSetliteSeedApps(isProd);
       this.incidents = this.generateInitialIncidents();
       this.auditEvents = this.generateInitialAuditEvents();
       return;
@@ -96,13 +169,14 @@ export class M2ApplicationIdentityService {
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          // Normalize applications to ensure new identity fields exist
-          this.applications = parsed.map((app) => this.normalizeApplicationFields(app));
+          // Normalize applications and strip old mock seed entries down to 1 standby test app (0 in prod)
+          const normalized = parsed.map((app) => this.normalizeApplicationFields(app));
+          this.applications = filterSetliteApplicationsForEnvironment(normalized, isProd);
         } else {
-          this.applications = [...INITIAL_TRACKED_APPLICATIONS];
+          this.applications = getDefaultSetliteSeedApps(isProd);
         }
       } else {
-        this.applications = [...INITIAL_TRACKED_APPLICATIONS];
+        this.applications = getDefaultSetliteSeedApps(isProd);
       }
 
       const storedIncidents = localStorage.getItem('m2_identity_incidents');
@@ -129,7 +203,7 @@ export class M2ApplicationIdentityService {
         this.auditEvents = this.generateInitialAuditEvents();
       }
     } catch {
-      this.applications = [...INITIAL_TRACKED_APPLICATIONS];
+      this.applications = getDefaultSetliteSeedApps(isProd);
       this.incidents = this.generateInitialIncidents();
       this.auditEvents = this.generateInitialAuditEvents();
     }

@@ -118,13 +118,31 @@ export class M2GlobalCommunicationChannelService {
   }
 
   private initializeDefaultNodes() {
+    let isProd = false;
+    if (typeof process !== 'undefined' && process.env) {
+      if (process.env.NODE_ENV === 'production' || process.env.M2_TRACKING_DEPLOYED === 'true') {
+        isProd = true;
+      }
+    }
+    try {
+      const viteEnv = (import.meta as any)?.env;
+      if (viteEnv?.PROD === true || viteEnv?.MODE === 'production') {
+        isProd = true;
+      }
+    } catch {
+      // ignore outside vite
+    }
+    if (isProd) {
+      return;
+    }
+
     const defaultNodes: ChildNodeIdentity[] = [
       {
         nodeId: 'APP-1850',
         childRegNumber: 1850,
         nodeType: 'CHILD',
         packageIdentity: 'app.m2.fleet.core',
-        appName: 'M2 Core Mobile Fleet',
+        appName: 'M2 Core Mobile Fleet [TEST STANDBY]',
         moduleVersion: 'v2.4.1',
         childTrackerVersion: 'v1.2.0-ct',
         registrationState: 'ACTIVE',
@@ -133,67 +151,10 @@ export class M2GlobalCommunicationChannelService {
         connectionState: 'CONNECTED',
         assignedScopes: ['TELEMETRY_READ', 'HEARTBEAT_SIGNAL', 'SOFTWARE_LIFECYCLE', 'SYSTEM_GOVERNANCE', 'SYSTEM_MAINTENANCE'],
         securityFingerprint: 'SHA256:d41d8cd98f00b204e9800998ecf8427e',
-        lastHeartbeat: 'Just now',
+        lastHeartbeat: 'Standby',
         lastHeartbeatTimestamp: Date.now(),
         createdAt: '2026-08-25T10:00:00.000Z',
         updatedAt: '2026-08-26T01:00:00.000Z',
-      },
-      {
-        nodeId: 'APP-1851',
-        childRegNumber: 1851,
-        nodeType: 'CHILD',
-        packageIdentity: 'app.m2.analytics.bi',
-        appName: 'M2 Analytics & BI Node',
-        moduleVersion: 'v2.4.0',
-        childTrackerVersion: 'v1.2.0-ct',
-        registrationState: 'ACTIVE',
-        authenticationState: 'AUTHENTICATED',
-        authorizationState: 'AUTHORIZED',
-        connectionState: 'CONNECTED',
-        assignedScopes: ['TELEMETRY_READ', 'HEARTBEAT_SIGNAL', 'SYSTEM_MAINTENANCE'],
-        securityFingerprint: 'SHA256:e3b0c44298fc1c149afbf4c8996fb924',
-        lastHeartbeat: '12s ago',
-        lastHeartbeatTimestamp: Date.now() - 12000,
-        createdAt: '2026-08-25T11:00:00.000Z',
-        updatedAt: '2026-08-26T01:05:00.000Z',
-      },
-      {
-        nodeId: 'APP-1852',
-        childRegNumber: 1852,
-        nodeType: 'CHILD',
-        packageIdentity: 'app.m2.gateway.edge',
-        appName: 'M2 Edge Gateway Alpha',
-        moduleVersion: 'v2.4.1',
-        childTrackerVersion: 'v1.2.0-ct',
-        registrationState: 'ACTIVE',
-        authenticationState: 'AUTHENTICATED',
-        authorizationState: 'AUTHORIZED',
-        connectionState: 'CONNECTED',
-        assignedScopes: ['TELEMETRY_READ', 'HEARTBEAT_SIGNAL', 'SOFTWARE_LIFECYCLE', 'SECURITY_CONTROL'],
-        securityFingerprint: 'SHA256:9f86d081884c7d659a2feaa0c55ad015',
-        lastHeartbeat: '45s ago',
-        lastHeartbeatTimestamp: Date.now() - 45000,
-        createdAt: '2026-08-25T12:00:00.000Z',
-        updatedAt: '2026-08-26T01:10:00.000Z',
-      },
-      {
-        nodeId: 'APP-1854',
-        childRegNumber: 1854,
-        nodeType: 'CHILD',
-        packageIdentity: 'app.m2.sensor.field',
-        appName: 'M2 Field Sensor Array',
-        moduleVersion: 'v2.3.9',
-        childTrackerVersion: 'v1.1.8-ct',
-        registrationState: 'OFFLINE',
-        authenticationState: 'AUTHENTICATED',
-        authorizationState: 'AUTHORIZED',
-        connectionState: 'OFFLINE',
-        assignedScopes: ['TELEMETRY_READ', 'HEARTBEAT_SIGNAL'],
-        securityFingerprint: 'SHA256:60303ae22b998861bce3b28f33eec1be',
-        lastHeartbeat: '3h ago',
-        lastHeartbeatTimestamp: Date.now() - 10800000,
-        createdAt: '2026-08-25T14:00:00.000Z',
-        updatedAt: '2026-08-25T22:00:00.000Z',
       },
     ];
 

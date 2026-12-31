@@ -96,6 +96,7 @@ import { ChildTrackingInfrastructureSnapshot } from '../types/m2UniversalChildTr
 import { useM2NestedSubTab, useM2PreservedState } from '../hooks/useM2BackHandler';
 import { useM2Language } from '../hooks/useM2Language';
 import { M2ReportExportMenu } from './common/M2ReportExportMenu';
+import { M2TrackingEcosystemSyncPanel } from './common/M2TrackingEcosystemSyncPanel';
 
 interface DashboardViewProps {
   metrics: SystemHealthMetrics;
@@ -1126,6 +1127,13 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             </h1>
           </div>
         </header>
+
+        {/* Unified Tracking Ecosystem Reporting & Coordination Authority */}
+        <M2TrackingEcosystemSyncPanel
+          activeModule="DASHBOARD"
+          onNavigateToTab={setActiveTab}
+          compact
+        />
 
         {/* Action Notice Alert */}
         {actionNotice && (

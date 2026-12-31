@@ -176,13 +176,25 @@ export interface RegisteredChildAppRecord {
   isProtectedCore?: boolean;
   // Dual Registration Upgrade (v3) — optional backward-compatible metadata
   registrationSource?: AppRegistrationSource;
+  registrationId?: string;
+  installationRef?: string;
+  trackingRecordId?: string;
+  applicationRefNumber?: string;
   category?: string;
   owner?: string;
+  organization?: string;
+  productionUrl?: string | null;
+  deploymentConfigPending?: boolean;
+  trustedSourceVerified?: boolean;
+  trustedSourceMethod?: 'CHALLENGE_HMAC' | 'ADMIN_SESSION' | 'LEGACY_MIGRATED';
+  manifestSchemaVersion?: string;
   environment?: AppRegistrationEnvironment;
   globalComm?: AppGlobalCommunicationConfig;
   satelliteMetadata?: AppSatelliteMetadata;
   apiConnector?: AppApiConnectorRecord;
   registrationBatchId?: string | null;
+  networkStatus?: string | null;
+  modulesMetadata?: string[];
 }
 
 export type AppRegistrationSource = 'MANUAL' | 'JSON_IMPORT';
@@ -260,7 +272,14 @@ export interface AppRegistrationAuditRecord {
   registrationSource: AppRegistrationSource;
   batchId: string | null;
   actor: string;
-  status: 'REGISTERED' | 'FAILED' | 'DUPLICATE_SKIPPED' | 'PAIRED' | 'TOKEN_ROTATED' | 'TOKEN_REVOKED';
+  status:
+    | 'REGISTERED'
+    | 'FAILED'
+    | 'DUPLICATE_SKIPPED'
+    | 'PAIRED'
+    | 'TOKEN_ROTATED'
+    | 'TOKEN_REVOKED'
+    | 'UPDATED_RECOVERED';
   message: string;
   errors?: string[];
 }
@@ -408,6 +427,7 @@ export interface ChildTrackingSecurityAuditEntry {
   eventType:
     | 'CONFIG_UPDATED'
     | 'APP_REGISTERED'
+    | 'APP_UPDATED'
     | 'APP_APPROVED'
     | 'APP_SUSPENDED'
     | 'IDENTITY_VERIFIED'
@@ -657,9 +677,21 @@ export interface ChildAppMonitoringCardData {
     familyScopeId: string;
     sourceType?: 'CHILD_APP' | 'MANUAL_WORKSPACE';
     registrationSource?: AppRegistrationSource;
+    registrationId?: string;
+    installationRef?: string;
+    trackingRecordId?: string;
+    applicationRefNumber?: string;
     category?: string;
     owner?: string;
+    organization?: string;
+    productionUrl?: string | null;
+    deploymentConfigPending?: boolean;
+    trustedSourceVerified?: boolean;
+    trustedSourceMethod?: 'CHALLENGE_HMAC' | 'ADMIN_SESSION' | 'LEGACY_MIGRATED';
+    manifestSchemaVersion?: string;
     environment?: AppRegistrationEnvironment;
+    networkStatus?: string | null;
+    modulesMetadata?: string[];
   };
   location: ChildAppSatelliteLocationSummary;
   apiInfo: {
@@ -714,6 +746,13 @@ export interface FatherTrackingMonitoringSummary {
   connectedApps?: number;
   satelliteConfiguredApps?: number;
   connectorActiveApps?: number;
+  // Father Tracking Module Upgrade (v3.1) 9-KPI summary metrics
+  healthyApps?: number;
+  unhealthyApps?: number;
+  awaitingPairingApps?: number;
+  awaitingDeploymentApps?: number;
+  locationAvailableApps?: number;
+  locationPermissionDeniedApps?: number;
 }
 
 

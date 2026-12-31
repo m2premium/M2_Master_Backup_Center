@@ -74,11 +74,106 @@ import {
   verifyChildAppAuthorization,
   generateCryptographicToken,
 } from './m2UniversalChildTrackingSecurity';
-import { INITIAL_DEV_PROJECTS } from '../data/parentChildAppRegistryData';
 import type { DevProject } from '../types';
 import { m2AuthoritativeModuleRegistryService } from './m2AuthoritativeModuleRegistryService';
+import {
+  buildUnifiedEcosystemSnapshot,
+  m2TrackingEcosystemEventBus,
+  M2TrackingEcosystemSnapshot,
+} from './m2TrackingEcosystemSync';
 
 const STORAGE_INFRA_KEY = 'm2_universal_child_tracking_infra_v1';
+
+/**
+ * The 1 canonical test/seed Child App retained ONLY in development/preview.
+ * Completely removed when deployed to production.
+ */
+export const TRACKING_DEV_SEED_APP_IDS = new Set([
+  'M2-CA-1001',
+]);
+
+/**
+ * Fake workspace/registry/secondary mock entries excluded from the Tracking Module
+ * in both development and production.
+ */
+export const TRACKING_EXCLUDED_MOCK_APP_IDS = new Set([
+  'PROJ-M2-NEXUS-01',
+  'PROJ-FLEET-MOBILE-02',
+  'PROJ-QUANTUM-GW-03',
+  'PROJ-AERO-DESKTOP-04',
+  'CHILD-APP-001',
+  'CHILD-APP-002',
+  'CHILD-APP-003',
+  'M2-CA-1002',
+]);
+
+/**
+ * Detects deployed/production runtime on both Node.js server and Vite browser client.
+ */
+export function isTrackingProductionDeployment(): boolean {
+  if (typeof process !== 'undefined' && process.env) {
+    if (
+      process.env.NODE_ENV === 'production' ||
+      process.env.M2_TRACKING_DEPLOYED === 'true'
+    ) {
+      return true;
+    }
+  }
+  try {
+    const viteEnv = (import.meta as any)?.env;
+    if (viteEnv?.PROD === true || viteEnv?.MODE === 'production') {
+      return true;
+    }
+  } catch {
+    // Ignore in environments without import.meta.env
+  }
+  return false;
+}
+
+/**
+ * Returns whether an application record should be visible in the Tracking Module.
+ * - Always excludes the 7 fake mock apps (PROJ-* and CHILD-APP-00*).
+ * - In development/preview: allows the 2 test seed apps (M2-CA-1001, M2-CA-1002) + any real registered app.
+ * - In production/deployed: hides ALL seeded/test apps so only real registered apps appear.
+ */
+export function isAppVisibleInTrackingEnvironment(
+  appRegistrationId: string,
+  isProduction: boolean = isTrackingProductionDeployment()
+): boolean {
+  const id = (appRegistrationId || '').trim().toUpperCase();
+  if (!id) return false;
+  if (TRACKING_EXCLUDED_MOCK_APP_IDS.has(id)) return false;
+  if (isProduction && TRACKING_DEV_SEED_APP_IDS.has(id)) return false;
+  return true;
+}
+
+function filterSnapshotForTrackingEnvironment(
+  snap: ChildTrackingInfrastructureSnapshot,
+  isProduction: boolean = isTrackingProductionDeployment()
+): ChildTrackingInfrastructureSnapshot {
+  const visibleApps = (snap.registeredApps || []).filter((a) =>
+    isAppVisibleInTrackingEnvironment(a.appRegistrationId, isProduction)
+  );
+  const visibleAppIds = new Set(visibleApps.map((a) => a.appRegistrationId));
+  const visibleDevices = (snap.devices || []).filter((d) =>
+    visibleAppIds.has(d.appRegistrationId)
+  );
+  const visibleEnrollments = (snap.enrollments || []).filter((e) =>
+    visibleAppIds.has(e.appRegistrationId)
+  );
+  const visibleGuardians = (snap.guardians || []).filter(
+    (g) =>
+      g.authorizedAppIds.length === 0 ||
+      g.authorizedAppIds.some((id) => visibleAppIds.has(id))
+  );
+  return {
+    ...snap,
+    registeredApps: visibleApps,
+    devices: visibleDevices,
+    enrollments: visibleEnrollments,
+    guardians: visibleGuardians,
+  };
+}
 
 export interface ManualWorkspaceSyncInput {
   id: string;
@@ -206,10 +301,35 @@ function createSeedInfrastructure(): ChildTrackingInfrastructureSnapshot {
     updatedBy: 'mm.yongcoder@gmail.com',
   };
 
+  if (isTrackingProductionDeployment()) {
+    return {
+      schemaVersion: 3,
+      config: baseConfig,
+      registeredApps: [],
+      guardians: [],
+      devices: [],
+      enrollments: [],
+      activityLogs: [
+        {
+          id: `ACT-${Date.now()}-INIT`,
+          timestamp: nowIso,
+          method: 'GET',
+          endpoint: '/api/m2-child-tracking/health',
+          actorRole: 'OWNER_ADMIN',
+          statusCode: 200,
+          outcome: 'SUCCESS',
+          summary: 'M2 Universal Father Tracking Authority initialized (production clean state — awaiting real Child App registration).',
+        },
+      ],
+      auditLogs: [],
+      securityAlerts: [],
+      registrationHistory: [],
+      importBatches: [],
+    };
+  }
+
   const cred1 = issueScopedAppCredentials('M2-CA-1001', baseConfig, 1);
-  const cred2 = issueScopedAppCredentials('M2-CA-1002', baseConfig, 0);
   const devCred1 = issueScopedDeviceCredentials('DEV-CT-9001', baseConfig);
-  const devCred2 = issueScopedDeviceCredentials('DEV-CT-9002', baseConfig);
 
   const registeredApps: RegisteredChildAppRecord[] = [
     {
@@ -251,45 +371,6 @@ function createSeedInfrastructure(): ChildTrackingInfrastructureSnapshot {
         monitorState: 'ONLINE',
       },
     },
-    {
-      appRegistrationId: 'M2-CA-1002',
-      appName: 'M2 Campus Safe Transit',
-      appVersion: '1.4.2',
-      packageIdentity: 'com.m2.child.campustransit',
-      platform: 'PWA',
-      classification: 'CHILD_APP',
-      status: 'ACTIVE',
-      connectionStatus: 'CONNECTED',
-      authStatus: 'AUTHENTICATED',
-      apiEndpoint: defaultEndpoint,
-      connectorId: 'm2ChildTrackingConnector',
-      trackingEnabled: true,
-      identityVerified: true,
-      identityChecksumSha256: hashCredentialSync('com.m2.child.campustransit:M2-CA-1002'),
-      familyScopeId: 'FAM-SOUTH-02',
-      ownerGuardianId: 'GRD-102',
-      credential: cred2.metadata,
-      usageMetrics: {
-        totalRequests: 21,
-        successfulSyncs: 21,
-        rejectedRequests: 0,
-        lastApiCallAt: nowIso,
-      },
-      registeredAt: '2026-11-05T10:15:00Z',
-      lastSyncedAt: nowIso,
-      heartbeat: {
-        lastHeartbeatAt: nowIso,
-        lastOnlineAt: nowIso,
-        lastHandshakeAt: nowIso,
-        lastSyncAt: nowIso,
-        measuredLatencyMs: 24,
-        heartbeatIntervalMs: 30000,
-        offlineThresholdMs: 90000,
-        consecutiveMissedHeartbeats: 0,
-        heartbeatHealth: 'HEALTHY',
-        monitorState: 'ONLINE',
-      },
-    },
   ];
 
   const defaultExpiry = new Date(Date.now() + 90 * 24 * 3600 * 1000).toISOString();
@@ -310,24 +391,6 @@ function createSeedInfrastructure(): ChildTrackingInfrastructureSnapshot {
       authorizedChildIds: ['CHILD-NODE-01'],
       authorizedAppIds: ['M2-CA-1001'],
       authorizedDeviceIds: ['DEV-CT-9001'],
-      revokedChildIds: [],
-      revokedDeviceIds: [],
-    },
-    {
-      guardianId: 'GRD-102',
-      fullName: 'Ibrahim Musa',
-      email: 'ibrahim.musa@family-m2.example',
-      role: 'GUARDIAN',
-      familyScopeId: 'FAM-SOUTH-02',
-      mfaVerified: true,
-      authenticated: true,
-      authenticatedAt: nowIso,
-      consentGranted: true,
-      consentGrantedAt: nowIso,
-      authorizationExpiresAt: defaultExpiry,
-      authorizedChildIds: ['CHILD-NODE-02'],
-      authorizedAppIds: ['M2-CA-1002'],
-      authorizedDeviceIds: ['DEV-CT-9002'],
       revokedChildIds: [],
       revokedDeviceIds: [],
     },
@@ -406,78 +469,6 @@ function createSeedInfrastructure(): ChildTrackingInfrastructureSnapshot {
       },
       createdAt: '2026-11-01T08:05:00Z',
     },
-    {
-      deviceId: 'DEV-CT-9002',
-      enrollmentId: 'ENR-M2-1002',
-      appRegistrationId: 'M2-CA-1002',
-      childId: 'CHILD-NODE-02',
-      childDisplayName: 'Yusuf Musa',
-      familyScopeId: 'FAM-SOUTH-02',
-      guardianId: 'GRD-102',
-      deviceName: 'Pixel 8a PWA Client',
-      deviceFingerprintHash: hashCredentialSync('DEV-CT-9002-FINGERPRINT'),
-      deviceCredential: devCred2.metadata,
-      platform: 'PWA',
-      osVersion: 'Android 14 / Chrome',
-      onlineStatus: 'ONLINE',
-      lastSeenAt: nowIso,
-      lastSyncAt: nowIso,
-      trackingActive: true,
-      permissions: {
-        foregroundGps: true,
-        backgroundLocation: false,
-        onlineStatusTelemetry: true,
-        lastSeenTelemetry: true,
-        geofenceAlerts: true,
-        osLocationPermission: 'granted',
-        approvedByGuardianId: 'GRD-102',
-        approvedAt: nowIso,
-      },
-      lastKnownLocation: {
-        id: 'LOC-SEED-002',
-        deviceId: 'DEV-CT-9002',
-        childId: 'CHILD-NODE-02',
-        familyScopeId: 'FAM-SOUTH-02',
-        latitude: 9.0765,
-        longitude: 7.3986,
-        accuracyMeters: 11.2,
-        city: 'Abuja',
-        country: 'Nigeria',
-        captureMode: 'FOREGROUND_GPS',
-        osPermissionState: 'granted',
-        recordedAt: nowIso,
-        syncedAt: nowIso,
-        verifiedByTokenId: cred2.metadata.accessTokenId,
-      },
-      locationHistory: [
-        {
-          id: 'LOC-SEED-002',
-          deviceId: 'DEV-CT-9002',
-          childId: 'CHILD-NODE-02',
-          familyScopeId: 'FAM-SOUTH-02',
-          latitude: 9.0765,
-          longitude: 7.3986,
-          accuracyMeters: 11.2,
-          city: 'Abuja',
-          country: 'Nigeria',
-          captureMode: 'FOREGROUND_GPS',
-          osPermissionState: 'granted',
-          recordedAt: nowIso,
-          syncedAt: nowIso,
-          verifiedByTokenId: cred2.metadata.accessTokenId,
-        },
-      ],
-      health: {
-        status: 'HEALTHY',
-        latencyMs: 24,
-        batteryPct: 91,
-        networkType: 'Wi-Fi',
-        signalStrengthPct: 96,
-        consecutiveFailures: 0,
-        lastHealthCheckAt: nowIso,
-      },
-      createdAt: '2026-11-05T10:20:00Z',
-    },
   ];
 
   const enrollments: ChildAppEnrollmentRecord[] = [
@@ -498,24 +489,6 @@ function createSeedInfrastructure(): ChildTrackingInfrastructureSnapshot {
       createdAt: '2026-11-01T08:00:00Z',
       updatedAt: nowIso,
       activatedAt: '2026-11-01T08:06:00Z',
-    },
-    {
-      enrollmentId: 'ENR-M2-1002',
-      appRegistrationId: 'M2-CA-1002',
-      appName: 'M2 Campus Safe Transit',
-      packageIdentity: 'com.m2.child.campustransit',
-      childId: 'CHILD-NODE-02',
-      childDisplayName: 'Yusuf Musa',
-      familyScopeId: 'FAM-SOUTH-02',
-      guardianId: 'GRD-102',
-      deviceId: 'DEV-CT-9002',
-      deviceName: 'Pixel 8a PWA Client',
-      currentStep: 7,
-      status: 'STEP_7_ACTIVE',
-      steps: createInitialStepTraces(nowIso, 7),
-      createdAt: '2026-11-05T10:15:00Z',
-      updatedAt: nowIso,
-      activatedAt: '2026-11-05T10:21:00Z',
     },
   ];
 
@@ -674,10 +647,6 @@ export class M2UniversalChildTrackingApiProvider {
 
   private constructor() {
     this.snapshot = this.loadState();
-    this.syncManualWorkspaceProjects(INITIAL_DEV_PROJECTS, {
-      actor: 'M2_WORKSPACE_BOOTSTRAP',
-      silent: true,
-    });
     this.ensureInitialTokenCache();
   }
 
@@ -695,7 +664,9 @@ export class M2UniversalChildTrackingApiProvider {
         if (raw) {
           const parsed = JSON.parse(raw) as ChildTrackingInfrastructureSnapshot;
           if (parsed && parsed.config && Array.isArray(parsed.registeredApps)) {
-            return migrateTrackingSnapshotV1ToV2(parsed);
+            return filterSnapshotForTrackingEnvironment(
+              migrateTrackingSnapshotV1ToV2(parsed)
+            );
           }
         }
       } catch {
@@ -859,7 +830,9 @@ export class M2UniversalChildTrackingApiProvider {
    */
   public getFatherDashboardMetrics(): FatherTrackingDashboardMetrics {
     const nowMs = Date.now();
-    const apps = this.snapshot.registeredApps;
+    const apps = this.snapshot.registeredApps.filter((a) =>
+      isAppVisibleInTrackingEnvironment(a.appRegistrationId)
+    );
     const connectedApplications = apps.filter(
       (a) => a.connectionStatus === 'CONNECTED' && a.status === 'ACTIVE'
     ).length;
@@ -1801,6 +1774,9 @@ export class M2UniversalChildTrackingApiProvider {
       const cleanId = (proj.id || '').trim();
       const cleanName = (proj.name || '').trim();
       if (!cleanId || !cleanName) continue;
+      if (!isAppVisibleInTrackingEnvironment(cleanId)) {
+        continue;
+      }
       if (m2AuthoritativeModuleRegistryService.isApplicationDeleted(cleanId)) {
         continue;
       }
@@ -2824,6 +2800,14 @@ export class M2UniversalChildTrackingApiProvider {
       details: `Disconnected Child App (${reason}). Active session invalidated; registration & audit history preserved.`,
     });
     this.persistAndNotify();
+    m2TrackingEcosystemEventBus.publish({
+      type: 'CONNECTION_LOST',
+      sourceModule: 'CHILD_TRACKER',
+      appRegistrationId: app.appRegistrationId,
+      registrationId: app.registrationId || null,
+      packageIdentity: app.packageIdentity,
+      summary: `Connection lost/disconnected for "${app.appName}" (${app.appRegistrationId}).`,
+    });
 
     return {
       success: true,
@@ -4432,8 +4416,23 @@ export class M2UniversalChildTrackingApiProvider {
         familyScopeId: app.familyScopeId,
         sourceType: app.sourceType || 'CHILD_APP',
         registrationSource: app.registrationSource || 'MANUAL',
-        category: app.category || app.workspaceAppType || 'Tracking & Child Safety',
+        registrationId: app.registrationId || `M2-REG-${app.appRegistrationId}`,
+        installationRef: app.installationRef || undefined,
+        trackingRecordId: app.trackingRecordId || `M2-TRK-${app.appRegistrationId}`,
+        applicationRefNumber: app.applicationRefNumber || undefined,
+        category: app.category || app.workspaceAppType || 'General',
         owner: app.owner || 'Owner Super Admin',
+        organization: app.organization || undefined,
+        productionUrl: app.productionUrl ?? null,
+        deploymentConfigPending: Boolean(app.deploymentConfigPending),
+        trustedSourceVerified: Boolean(app.trustedSourceVerified),
+        trustedSourceMethod: app.trustedSourceMethod || 'LEGACY_MIGRATED',
+        manifestSchemaVersion: app.manifestSchemaVersion || undefined,
+        networkStatus:
+          app.networkStatus ||
+          matchingDevices.find((d) => d.health?.networkType)?.health?.networkType ||
+          (app.connectionStatus === 'CONNECTED' ? 'CONNECTED' : null),
+        modulesMetadata: app.modulesMetadata || app.globalComm?.capabilities || [],
         environment:
           app.environment ||
           (app.workspaceEnvironment === 'Prod'
@@ -4489,6 +4488,10 @@ export class M2UniversalChildTrackingApiProvider {
   public listChildAppsMonitoringCards(
     filters: {
       status?: string;
+      platform?: string;
+      environment?: string;
+      registeredFrom?: string;
+      registeredTo?: string;
       search?: string;
       sort?: 'heartbeat_desc' | 'heartbeat_asc' | 'name_asc' | 'registered_desc';
       appRegistrationIdScope?: string;
@@ -4499,13 +4502,16 @@ export class M2UniversalChildTrackingApiProvider {
     apps: ChildAppMonitoringCardData[];
   } {
     const activeSnapshotApps = this.snapshot.registeredApps.filter(
-      (a) => !m2AuthoritativeModuleRegistryService.isApplicationDeleted(a.appRegistrationId)
+      (a) =>
+        isAppVisibleInTrackingEnvironment(a.appRegistrationId) &&
+        !m2AuthoritativeModuleRegistryService.isApplicationDeleted(a.appRegistrationId)
     );
     const snapshotIds = new Set(activeSnapshotApps.map((a) => a.appRegistrationId));
     const mergedApps: RegisteredChildAppRecord[] = [...activeSnapshotApps];
 
     for (const authApp of m2AuthoritativeModuleRegistryService.getPart2UniversalApps()) {
       if (snapshotIds.has(authApp.appId)) continue;
+      if (!isAppVisibleInTrackingEnvironment(authApp.appId)) continue;
       mergedApps.push({
         appRegistrationId: authApp.appId,
         appName: authApp.appName,
@@ -4635,13 +4641,42 @@ export class M2UniversalChildTrackingApiProvider {
       }
     }
 
+    if (filters.platform && filters.platform !== 'ALL') {
+      const targetPlat = filters.platform.trim().toLowerCase();
+      filtered = filtered.filter((c) => c.identity.platform.toLowerCase() === targetPlat);
+    }
+
+    if (filters.environment && filters.environment !== 'ALL') {
+      const targetEnv = filters.environment.trim().toLowerCase();
+      filtered = filtered.filter(
+        (c) => (c.identity.environment || 'production').toLowerCase() === targetEnv
+      );
+    }
+
+    if (filters.registeredFrom) {
+      const fromMs = Date.parse(filters.registeredFrom);
+      if (Number.isFinite(fromMs)) {
+        filtered = filtered.filter((c) => Date.parse(c.identity.registeredAt) >= fromMs);
+      }
+    }
+
+    if (filters.registeredTo) {
+      const toMs = Date.parse(filters.registeredTo);
+      if (Number.isFinite(toMs)) {
+        // Include the entire end day when YYYY-MM-DD is supplied
+        const inclusiveEnd = filters.registeredTo.length <= 10 ? toMs + 86399999 : toMs;
+        filtered = filtered.filter((c) => Date.parse(c.identity.registeredAt) <= inclusiveEnd);
+      }
+    }
+
     if (filters.search && filters.search.trim()) {
       const q = filters.search.trim().toLowerCase();
       filtered = filtered.filter(
         (c) =>
           c.identity.appName.toLowerCase().includes(q) ||
           c.identity.appRegistrationId.toLowerCase().includes(q) ||
-          c.identity.packageIdentity.toLowerCase().includes(q)
+          c.identity.packageIdentity.toLowerCase().includes(q) ||
+          (c.identity.registrationId || '').toLowerCase().includes(q)
       );
     }
 
@@ -4678,6 +4713,41 @@ export class M2UniversalChildTrackingApiProvider {
         c.apiConnector.status !== 'REVOKED'
     ).length;
 
+    const healthyApps = allCards.filter(
+      (c) =>
+        c.identity.status === 'ACTIVE' &&
+        (c.heartbeat.heartbeatHealth === 'HEALTHY' || c.heartbeat.monitorState === 'ONLINE')
+    ).length;
+    const unhealthyApps = allCards.filter(
+      (c) =>
+        c.identity.status === 'REVOKED' ||
+        c.heartbeat.heartbeatHealth === 'DEGRADED' ||
+        c.heartbeat.monitorState === 'CONNECTION FAILED' ||
+        c.heartbeat.monitorState === 'AUTHORIZATION REQUIRED'
+    ).length;
+    const awaitingPairingApps = allCards.filter(
+      (c) =>
+        c.apiConnector?.status === 'AWAITING_PAIRING' ||
+        (c.identity.connectionStatus === 'PENDING' && c.identity.status === 'ACTIVE')
+    ).length;
+    const awaitingDeploymentApps = allCards.filter((c) =>
+      Boolean(c.identity.deploymentConfigPending)
+    ).length;
+    const locationAvailableApps = allCards.filter(
+      (c) =>
+        c.location.latitude !== null &&
+        c.location.longitude !== null &&
+        Number.isFinite(c.location.latitude) &&
+        Number.isFinite(c.location.longitude) &&
+        c.location.locationStatus !== 'PERMISSION REVOKED'
+    ).length;
+    const locationPermissionDeniedApps = allCards.filter(
+      (c) =>
+        c.location.locationStatus === 'PERMISSION REVOKED' ||
+        c.location.osLocationPermission === 'denied' ||
+        c.location.osLocationPermission === 'revoked'
+    ).length;
+
     return {
       summary: {
         totalRegisteredChildApps: allCards.length,
@@ -4697,6 +4767,12 @@ export class M2UniversalChildTrackingApiProvider {
         connectedApps,
         satelliteConfiguredApps,
         connectorActiveApps,
+        healthyApps,
+        unhealthyApps,
+        awaitingPairingApps,
+        awaitingDeploymentApps,
+        locationAvailableApps,
+        locationPermissionDeniedApps,
       },
       apps: filtered,
     };
@@ -4786,6 +4862,11 @@ export class M2UniversalChildTrackingApiProvider {
     };
     app.usageMetrics.totalRequests += 1;
     app.usageMetrics.lastApiCallAt = nowIso;
+    if (input.networkType) {
+      app.networkStatus = input.networkType.trim().slice(0, 64);
+    } else if (!app.networkStatus) {
+      app.networkStatus = 'ONLINE';
+    }
 
     for (const dev of this.snapshot.devices) {
       if (
@@ -4825,6 +4906,15 @@ export class M2UniversalChildTrackingApiProvider {
       details: `Heartbeat check-in recorded (latency=${measuredLatencyMs}ms).`,
     });
     this.persistAndNotify();
+    m2TrackingEcosystemEventBus.publish({
+      type: 'HEARTBEAT_CONFIRMED',
+      sourceModule: 'CHILD_TRACKER',
+      appRegistrationId: app.appRegistrationId,
+      registrationId: app.registrationId || null,
+      packageIdentity: app.packageIdentity,
+      summary: `Heartbeat confirmed for "${app.appName}" (${measuredLatencyMs}ms).`,
+      timestamp: nowIso,
+    });
 
     return {
       success: true,
@@ -5033,6 +5123,15 @@ export class M2UniversalChildTrackingApiProvider {
       details: `Reconnected Child App with rotated short-lived session token & real handshake. Location tracking remains INACTIVE.`,
     });
     this.persistAndNotify();
+    m2TrackingEcosystemEventBus.publish({
+      type: 'CONNECTION_RESTORED',
+      sourceModule: 'CHILD_TRACKER',
+      appRegistrationId: app.appRegistrationId,
+      registrationId: app.registrationId || null,
+      packageIdentity: app.packageIdentity,
+      summary: `Connection restored for "${app.appName}" (${latencyMs}ms handshake).`,
+      timestamp: nowIso,
+    });
 
     return {
       success: true,
@@ -5239,9 +5338,11 @@ export class M2UniversalChildTrackingApiProvider {
   public getExistingRegistryIdentitySets(): {
     appIds: Set<string>;
     packageIds: Set<string>;
+    installationRefs: Set<string>;
   } {
     const appIds = new Set<string>();
     const packageIds = new Set<string>();
+    const installationRefs = new Set<string>();
 
     for (const app of this.snapshot.registeredApps) {
       if (m2AuthoritativeModuleRegistryService.isApplicationDeleted(app.appRegistrationId)) continue;
@@ -5249,10 +5350,14 @@ export class M2UniversalChildTrackingApiProvider {
       if (app.packageIdentity) {
         packageIds.add(app.packageIdentity.trim().toLowerCase());
       }
+      if (app.installationRef) {
+        installationRefs.add(app.installationRef.trim().toLowerCase());
+      }
     }
 
     try {
       for (const authApp of m2AuthoritativeModuleRegistryService.getPart2UniversalApps()) {
+        if (!isAppVisibleInTrackingEnvironment(authApp.appId)) continue;
         appIds.add(authApp.appId.trim().toUpperCase());
         if (authApp.packageIdentity) {
           packageIds.add(authApp.packageIdentity.trim().toLowerCase());
@@ -5262,12 +5367,22 @@ export class M2UniversalChildTrackingApiProvider {
       // Safe fallback
     }
 
-    return { appIds, packageIds };
+    return { appIds, packageIds, installationRefs };
   }
 
-  public validateAndPreviewJsonImport(rawJsonTextOrData: string | unknown): JsonImportValidationReport {
-    const { appIds, packageIds } = this.getExistingRegistryIdentitySets();
-    return validateJsonImportPayload(rawJsonTextOrData, appIds, packageIds);
+  public validateAndPreviewJsonImport(
+    rawJsonTextOrData: string | unknown,
+    options: {
+      strictOwnerOrgValidation?: boolean;
+      trustedSourceVerified?: boolean;
+    } = {}
+  ): JsonImportValidationReport {
+    const { appIds, packageIds, installationRefs } = this.getExistingRegistryIdentitySets();
+    return validateJsonImportPayload(rawJsonTextOrData, appIds, packageIds, {
+      existingInstallationRefs: installationRefs,
+      strictOwnerOrgValidation: options.strictOwnerOrgValidation,
+      trustedSourceVerified: options.trustedSourceVerified,
+    });
   }
 
   public registerAppCentral(
@@ -5280,6 +5395,9 @@ export class M2UniversalChildTrackingApiProvider {
       generateOneTimeToken?: () => string;
       hashTokenSha256?: (token: string) => string;
       silentPersist?: boolean;
+      strictOwnerOrgValidation?: boolean;
+      trustedSourceVerified?: boolean;
+      trustedSourceMethod?: 'CHALLENGE_HMAC' | 'ADMIN_SESSION' | 'LEGACY_MIGRATED';
     } = {}
   ): {
     success: boolean;
@@ -5288,20 +5406,32 @@ export class M2UniversalChildTrackingApiProvider {
     errors?: string[];
     warnings?: string[];
     isDuplicate?: boolean;
+    existingAppId?: string | null;
   } {
     const actor = options.actor || 'Owner Super Admin';
-    const { appIds, packageIds } = this.getExistingRegistryIdentitySets();
+    const { appIds, packageIds, installationRefs } = this.getExistingRegistryIdentitySets();
 
     const validation = validateSingleRegistrationRecord(rawInput, {
       index: 0,
       source,
       existingAppIds: appIds,
       existingPackageIds: packageIds,
+      existingInstallationRefs: installationRefs,
+      strictOwnerOrgValidation: options.strictOwnerOrgValidation,
     });
 
     if (!validation.valid || !validation.normalized) {
+      const existingMatch = validation.isDuplicate
+        ? this.snapshot.registeredApps.find(
+            (a) =>
+              a.packageIdentity.trim().toLowerCase() ===
+                validation.preview.packageId.trim().toLowerCase() ||
+              a.appRegistrationId.trim().toUpperCase() ===
+                validation.preview.appId.trim().toUpperCase()
+          )
+        : undefined;
       this.appendRegistrationAudit({
-        appRegistrationId: null,
+        appRegistrationId: existingMatch?.appRegistrationId ?? null,
         appName: validation.preview.appName,
         packageIdentity: validation.preview.packageId,
         registrationSource: source,
@@ -5319,15 +5449,29 @@ export class M2UniversalChildTrackingApiProvider {
         errors: validation.errors,
         warnings: validation.warnings,
         isDuplicate: validation.isDuplicate,
+        existingAppId: existingMatch?.appRegistrationId ?? null,
       };
     }
 
     const data = validation.normalized;
     const nowIso = new Date().toISOString();
     const seq = 1001 + this.snapshot.registeredApps.length;
-    const suffix = generateCryptographicToken('id').slice(-4).toUpperCase();
-    const appRegistrationId = data.requestedAppId || `M2-CA-${seq}-${suffix}`;
+    const makeUniqueSuffix = (tag: string) =>
+      generateCryptographicToken(tag).slice(-6).toUpperCase();
+    // Always generate collision-resistant Master-owned IDs; JSON manifests never overwrite authority IDs.
+    let appRegistrationId =
+      source === 'JSON_IMPORT'
+        ? `M2-CA-${seq}-${makeUniqueSuffix('ca')}`
+        : data.requestedAppId || `M2-CA-${seq}-${makeUniqueSuffix('ca')}`;
+    while (appIds.has(appRegistrationId.toUpperCase())) {
+      appRegistrationId = `M2-CA-${seq}-${makeUniqueSuffix('ca')}`;
+    }
+    const registrationId = `M2-REG-${seq}-${makeUniqueSuffix('rg')}`;
+    const installationRef = data.installationRef || `M2-INST-${seq}-${makeUniqueSuffix('in')}`;
+    const trackingRecordId = `M2-TRK-${seq}-${makeUniqueSuffix('tr')}`;
+    const applicationRefNumber = `M2-REF-${seq}-${makeUniqueSuffix('rf')}`;
     const apiBaseEndpoint = (
+      data.customApiEndpoint ||
       options.apiBaseEndpoint ||
       this.snapshot.config.activeEndpoint ||
       resolveDefaultTrackingApiEndpoint()
@@ -5433,8 +5577,20 @@ export class M2UniversalChildTrackingApiProvider {
         monitorState: 'DISCONNECTED',
       },
       registrationSource: source,
+      registrationId,
+      installationRef,
+      trackingRecordId,
+      applicationRefNumber,
       category: data.category,
       owner: data.owner,
+      organization: data.organization || undefined,
+      productionUrl: data.productionUrl,
+      deploymentConfigPending: Boolean(data.deploymentConfigPending),
+      trustedSourceVerified: options.trustedSourceVerified ?? true,
+      trustedSourceMethod: options.trustedSourceMethod || 'ADMIN_SESSION',
+      manifestSchemaVersion: data.manifestSchemaVersion,
+      modulesMetadata: data.modulesMetadata,
+      networkStatus: null,
       environment: data.environment,
       globalComm,
       satelliteMetadata,
@@ -5507,6 +5663,14 @@ export class M2UniversalChildTrackingApiProvider {
     if (!options.silentPersist) {
       this.persistAndNotify();
     }
+    m2TrackingEcosystemEventBus.publish({
+      type: 'APP_REGISTERED',
+      sourceModule: 'CHILD_TRACKER',
+      appRegistrationId,
+      registrationId: newApp.registrationId || null,
+      packageIdentity: newApp.packageIdentity,
+      summary: `Registered "${newApp.appName}" via ${source} (verified=${Boolean(newApp.trustedSourceVerified)}).`,
+    });
 
     const snippets = buildApiConnectorArtifacts({
       appRegistrationId,
@@ -5544,6 +5708,9 @@ export class M2UniversalChildTrackingApiProvider {
       apiBaseEndpoint?: string;
       generateOneTimeToken?: () => string;
       hashTokenSha256?: (token: string) => string;
+      strictOwnerOrgValidation?: boolean;
+      trustedSourceVerified?: boolean;
+      trustedSourceMethod?: 'CHALLENGE_HMAC' | 'ADMIN_SESSION' | 'LEGACY_MIGRATED';
     } = {}
   ): {
     success: boolean;
@@ -5553,7 +5720,10 @@ export class M2UniversalChildTrackingApiProvider {
   } {
     const actor = options.actor || 'Owner Super Admin';
     const batchId = `BATCH-${Date.now().toString(36).toUpperCase()}-${Math.random().toString(36).slice(2, 5).toUpperCase()}`;
-    const report = this.validateAndPreviewJsonImport(rawJsonTextOrData);
+    const report = this.validateAndPreviewJsonImport(rawJsonTextOrData, {
+      strictOwnerOrgValidation: options.strictOwnerOrgValidation,
+      trustedSourceVerified: options.trustedSourceVerified,
+    });
 
     if (!report.syntaxValid) {
       const emptyBatch: BulkImportBatchSummary = {
@@ -5611,6 +5781,7 @@ export class M2UniversalChildTrackingApiProvider {
       }
 
       const rawSingle: DualRegistrationRawInput = {
+        schemaVersion: rec.normalized.manifestSchemaVersion,
         appId: rec.normalized.requestedAppId || undefined,
         appName: rec.normalized.appName,
         packageId: rec.normalized.packageIdentity,
@@ -5618,16 +5789,21 @@ export class M2UniversalChildTrackingApiProvider {
         category: rec.normalized.category,
         environment: rec.normalized.environment,
         owner: rec.normalized.owner,
+        organization: rec.normalized.organization || null,
+        apiEndpoint: rec.normalized.customApiEndpoint || null,
         heartbeatIntervalSeconds: rec.normalized.heartbeatIntervalSeconds,
         globalCommProtocol: rec.normalized.globalCommProtocol,
         globalCommCapabilities: rec.normalized.globalCommCapabilities,
         satelliteLatitude: rec.normalized.satelliteLatitude,
         satelliteLongitude: rec.normalized.satelliteLongitude,
         appVersion: rec.normalized.appVersion,
-        appUrl: rec.normalized.appUrl,
-        description: rec.normalized.description,
-        familyScopeId: rec.normalized.familyScopeId || undefined,
-      };
+        appUrl: rec.normalized.appUrl || null,
+        productionUrl: rec.normalized.productionUrl || null,
+        description: rec.normalized.description || null,
+        familyScopeId: rec.normalized.familyScopeId || null,
+        installationRef: rec.normalized.installationRef || null,
+        modules: rec.normalized.modulesMetadata,
+      } as DualRegistrationRawInput;
 
       const regRes = this.registerAppCentral(rawSingle, 'JSON_IMPORT', {
         actor,
@@ -5636,6 +5812,9 @@ export class M2UniversalChildTrackingApiProvider {
         generateOneTimeToken: options.generateOneTimeToken,
         hashTokenSha256: options.hashTokenSha256,
         silentPersist: true,
+        strictOwnerOrgValidation: options.strictOwnerOrgValidation,
+        trustedSourceVerified: options.trustedSourceVerified,
+        trustedSourceMethod: options.trustedSourceMethod,
       });
 
       if (regRes.success && regRes.app && regRes.connector) {
@@ -5835,6 +6014,15 @@ export class M2UniversalChildTrackingApiProvider {
     });
 
     this.persistAndNotify();
+    m2TrackingEcosystemEventBus.publish({
+      type: 'APP_PAIRING_COMPLETED',
+      sourceModule: 'CONTROL_PANEL',
+      appRegistrationId: app.appRegistrationId,
+      registrationId: app.registrationId || null,
+      packageIdentity: app.packageIdentity,
+      summary: `Pairing completed for "${app.appName}". One-time connector token consumed.`,
+      timestamp: nowIso,
+    });
 
     return {
       success: true,
@@ -5919,6 +6107,15 @@ export class M2UniversalChildTrackingApiProvider {
     });
 
     this.persistAndNotify();
+    m2TrackingEcosystemEventBus.publish({
+      type: 'TOKEN_ROTATED',
+      sourceModule: 'CONTROL_PANEL',
+      appRegistrationId: app.appRegistrationId,
+      registrationId: app.registrationId || null,
+      packageIdentity: app.packageIdentity,
+      summary: `Connector token rotated for "${app.appName}" (#${app.apiConnector.rotationCount}).`,
+      timestamp: nowIso,
+    });
 
     const snippets = buildApiConnectorArtifacts({
       appRegistrationId: app.appRegistrationId,
@@ -5981,6 +6178,15 @@ export class M2UniversalChildTrackingApiProvider {
       message: `Connector & tracking credentials revoked: ${reason}`,
     });
     this.persistAndNotify();
+    m2TrackingEcosystemEventBus.publish({
+      type: 'TOKEN_REVOKED',
+      sourceModule: 'CONTROL_PANEL',
+      appRegistrationId: app.appRegistrationId,
+      registrationId: app.registrationId || null,
+      packageIdentity: app.packageIdentity,
+      summary: `Connector token revoked for "${app.appName}": ${reason}`,
+      timestamp: nowIso,
+    });
     return { success: true };
   }
 
@@ -5990,6 +6196,463 @@ export class M2UniversalChildTrackingApiProvider {
 
   public getImportBatches(limit: number = 50): BulkImportBatchSummary[] {
     return JSON.parse(JSON.stringify((this.snapshot.importBatches || []).slice(0, limit)));
+  }
+
+  /**
+   * Safe update / recovery of an existing Child App registration without creating duplicate records.
+   * Preserves original M2 App ID, Registration ID, and audit trail.
+   */
+  public recoverOrUpdateExistingRegistration(
+    identifier: string,
+    patch: {
+      appName?: string;
+      appVersion?: string;
+      appUrl?: string | null;
+      productionUrl?: string | null;
+      apiEndpoint?: string | null;
+      description?: string;
+      category?: string;
+      environment?: 'development' | 'staging' | 'production';
+      globalCommProtocol?: string;
+      globalCommCapabilities?: string[];
+      satelliteLatitude?: number | null;
+      satelliteLongitude?: number | null;
+      networkStatus?: string | null;
+      modulesMetadata?: string[];
+    },
+    actor: string = 'Owner Super Admin'
+  ): {
+    success: boolean;
+    statusCode: number;
+    app?: RegisteredChildAppRecord;
+    card?: ChildAppMonitoringCardData;
+    error?: string;
+  } {
+    const clean = (identifier || '').trim().toLowerCase();
+    if (!clean) {
+      return { success: false, statusCode: 400, error: 'Application ID or Package ID is required.' };
+    }
+    const app = this.snapshot.registeredApps.find(
+      (a) =>
+        a.appRegistrationId.trim().toLowerCase() === clean ||
+        a.packageIdentity.trim().toLowerCase() === clean
+    );
+    if (!app) {
+      return {
+        success: false,
+        statusCode: 404,
+        error: `No existing application found matching "${identifier}".`,
+      };
+    }
+
+    const nowIso = new Date().toISOString();
+    if (typeof patch.appName === 'string' && patch.appName.trim()) {
+      app.appName = patch.appName.trim().slice(0, 120);
+    }
+    if (typeof patch.appVersion === 'string' && patch.appVersion.trim()) {
+      app.appVersion = patch.appVersion.trim().slice(0, 40);
+    }
+    if (patch.appUrl !== undefined) {
+      app.appUrl = patch.appUrl ? patch.appUrl.trim() : '';
+    }
+    if (patch.productionUrl !== undefined) {
+      app.productionUrl = patch.productionUrl ? patch.productionUrl.trim() : null;
+    }
+    if (patch.apiEndpoint !== undefined) {
+      app.apiEndpoint = patch.apiEndpoint ? patch.apiEndpoint.trim().replace(/\/+$/, '') : '';
+    }
+    if (typeof patch.description === 'string') {
+      app.description = patch.description.trim().slice(0, 500);
+    }
+    if (typeof patch.category === 'string' && patch.category.trim()) {
+      app.category = patch.category.trim().slice(0, 80);
+    }
+    if (
+      patch.environment &&
+      ['development', 'staging', 'production'].includes(patch.environment)
+    ) {
+      app.environment = patch.environment;
+    }
+    if (Array.isArray(patch.modulesMetadata)) {
+      app.modulesMetadata = patch.modulesMetadata
+        .filter((m) => typeof m === 'string' && m.trim())
+        .map((m) => m.trim().slice(0, 64))
+        .slice(0, 32);
+    }
+    if (patch.networkStatus !== undefined) {
+      app.networkStatus = patch.networkStatus ? patch.networkStatus.trim().slice(0, 64) : null;
+    }
+    if (patch.globalCommProtocol || Array.isArray(patch.globalCommCapabilities)) {
+      const existingComm = app.globalComm || {
+        protocol: 'HTTPS_REST',
+        capabilities: ['heartbeat', 'telemetry'],
+        channelId: `CH-${app.appRegistrationId}`,
+        status: 'CONFIGURED',
+        configuredAt: nowIso,
+      };
+      app.globalComm = {
+        ...existingComm,
+        protocol: (patch.globalCommProtocol || existingComm.protocol) as AppGlobalCommunicationConfig['protocol'],
+        capabilities: Array.isArray(patch.globalCommCapabilities)
+          ? patch.globalCommCapabilities.filter((c) => typeof c === 'string' && c.trim())
+          : existingComm.capabilities,
+      };
+    }
+    if (patch.satelliteLatitude !== undefined || patch.satelliteLongitude !== undefined) {
+      const lat = patch.satelliteLatitude;
+      const lng = patch.satelliteLongitude;
+      if (
+        typeof lat === 'number' &&
+        typeof lng === 'number' &&
+        Number.isFinite(lat) &&
+        Number.isFinite(lng) &&
+        lat >= -90 &&
+        lat <= 90 &&
+        lng >= -180 &&
+        lng <= 180
+      ) {
+        app.satelliteMetadata = {
+          status: 'CONFIGURED',
+          latitude: lat,
+          longitude: lng,
+          registeredAt: nowIso,
+          coordinateLabel: `${lat.toFixed(4)}, ${lng.toFixed(4)}`,
+        };
+      }
+    }
+
+    app.deploymentConfigPending = Boolean(
+      !(app.productionUrl || app.appUrl) || !app.apiEndpoint
+    );
+    app.lastSyncedAt = nowIso;
+
+    this.appendRegistrationAudit({
+      appRegistrationId: app.appRegistrationId,
+      appName: app.appName,
+      packageIdentity: app.packageIdentity,
+      registrationSource: app.registrationSource || 'MANUAL',
+      batchId: app.registrationBatchId ?? null,
+      actor,
+      status: 'UPDATED_RECOVERED',
+      message: `Existing registration updated in place without creating duplicates (deploymentPending=${app.deploymentConfigPending}).`,
+    });
+    this.recordAudit({
+      eventType: 'APP_UPDATED',
+      actorId: actor,
+      actorRole: 'OWNER_ADMIN',
+      targetId: app.appRegistrationId,
+      familyScopeId: app.familyScopeId,
+      severity: 'INFO',
+      outcome: 'ALLOWED',
+      details: `Safe recovery/update applied to ${app.appRegistrationId} preserving original M2 App ID.`,
+    });
+    this.persistAndNotify();
+    m2TrackingEcosystemEventBus.publish({
+      type: 'DEPLOYMENT_UPDATED',
+      sourceModule: 'CONTROL_PANEL',
+      appRegistrationId: app.appRegistrationId,
+      registrationId: app.registrationId || null,
+      packageIdentity: app.packageIdentity,
+      summary: `Deployment/registration recovered for "${app.appName}" (pending=${app.deploymentConfigPending}).`,
+      timestamp: nowIso,
+    });
+
+    return {
+      success: true,
+      statusCode: 200,
+      app: JSON.parse(JSON.stringify(app)),
+      card: this.buildChildAppMonitoringCard(app),
+    };
+  }
+
+  /**
+   * Returns one complete Individual Child App Dashboard payload (all 19 required fields,
+   * location history, and append-only registration/audit history).
+   */
+  public getIndividualAppDashboard(
+    appId: string,
+    nowMs: number = Date.now()
+  ): {
+    success: boolean;
+    statusCode: number;
+    error?: string;
+    card?: ChildAppMonitoringCardData;
+    fields?: Record<string, unknown>;
+    locationState?:
+      | 'LOCATION_AVAILABLE'
+      | 'LOCATION_PERMISSION_DENIED'
+      | 'LOCATION_UNAVAILABLE'
+      | 'LOCATION_STALE'
+      | 'APP_OFFLINE'
+      | 'LOCATION_NOT_CONFIGURED';
+    locationHistory?: Array<{
+      latitude: number;
+      longitude: number;
+      accuracyMeters: number;
+      recordedAt: string;
+      city?: string | null;
+      country?: string | null;
+    }>;
+    auditHistory?: AppRegistrationAuditRecord[];
+    activityHistory?: Array<{
+      id: string;
+      timestamp: string;
+      method: string;
+      endpoint: string;
+      statusCode: number;
+      outcome: string;
+      summary: string;
+    }>;
+  } {
+    const cleanId = (appId || '').trim();
+    const list = this.listChildAppsMonitoringCards({}, nowMs);
+    const card = list.apps.find(
+      (c) => c.identity.appRegistrationId.toUpperCase() === cleanId.toUpperCase()
+    );
+    if (!card) {
+      return { success: false, statusCode: 404, error: 'Child App dashboard not found.' };
+    }
+
+    const locationState = this.classifyLocationStateForCard(card, nowMs);
+    const matchingDevices = this.snapshot.devices.filter(
+      (d) => d.appRegistrationId.toUpperCase() === card.identity.appRegistrationId.toUpperCase()
+    );
+    const isPermDenied = locationState === 'LOCATION_PERMISSION_DENIED';
+    const locationHistory = isPermDenied
+      ? []
+      : matchingDevices
+          .flatMap((d) => d.locationHistory || [])
+          .sort((a, b) => Date.parse(b.recordedAt) - Date.parse(a.recordedAt))
+          .slice(0, 50)
+          .map((pt) => ({
+            latitude: pt.latitude,
+            longitude: pt.longitude,
+            accuracyMeters: pt.accuracyMeters,
+            recordedAt: pt.recordedAt,
+            city: pt.city ?? null,
+            country: pt.country ?? null,
+          }));
+
+    const auditHistory = (this.snapshot.registrationHistory || [])
+      .filter(
+        (h) =>
+          (h.appRegistrationId || '').toUpperCase() ===
+            card.identity.appRegistrationId.toUpperCase() ||
+          (h.packageIdentity || '').toLowerCase() === card.identity.packageIdentity.toLowerCase()
+      )
+      .slice(0, 100);
+
+    const activityHistory = (this.snapshot.activityLogs || [])
+      .filter(
+        (l) =>
+          (l.appRegistrationId || '').toUpperCase() ===
+          card.identity.appRegistrationId.toUpperCase()
+      )
+      .slice(0, 50)
+      .map((l) => ({
+        id: l.id,
+        timestamp: l.timestamp,
+        method: l.method,
+        endpoint: l.endpoint,
+        statusCode: l.statusCode,
+        outcome: l.outcome,
+        summary: l.summary,
+      }));
+
+    const latestLocLabel =
+      !isPermDenied && card.location.latitude !== null && card.location.longitude !== null
+        ? `${card.location.latitude.toFixed(5)}, ${card.location.longitude.toFixed(5)}`
+        : locationState === 'LOCATION_PERMISSION_DENIED'
+        ? 'Permission denied'
+        : locationState === 'LOCATION_NOT_CONFIGURED'
+        ? 'Not configured'
+        : 'Unavailable';
+
+    return {
+      success: true,
+      statusCode: 200,
+      card,
+      locationState,
+      fields: {
+        appName: card.identity.appName,
+        m2AppId: card.identity.appRegistrationId,
+        registrationId: card.identity.registrationId || `M2-REG-${card.identity.appRegistrationId}`,
+        organization: card.identity.organization || 'Not specified',
+        owner: card.identity.owner || 'Not specified',
+        appVersion: card.identity.appVersion,
+        platform: card.identity.platform,
+        environment: card.identity.environment || 'production',
+        registrationDate: card.identity.registeredAt,
+        lastSeen: card.heartbeat.lastHeartbeatAt || card.heartbeat.lastOnlineAt || null,
+        currentStatus: card.identity.status,
+        heartbeatStatus: card.heartbeat.heartbeatHealth,
+        apiConnectionStatus: card.identity.connectionStatus,
+        satellitePermissionStatus: card.location.osLocationPermission,
+        latestAvailableLocation: latestLocLabel,
+        locationAccuracyMeters: !isPermDenied ? card.location.accuracyMeters : null,
+        lastLocationUpdate: !isPermDenied ? card.location.capturedAt : null,
+        networkConnectivityStatus: card.identity.networkStatus || card.heartbeat.monitorState,
+        moduleCapabilitySummary:
+          card.identity.modulesMetadata && card.identity.modulesMetadata.length > 0
+            ? card.identity.modulesMetadata
+            : card.globalComm?.capabilities || [],
+      },
+      locationHistory,
+      auditHistory,
+      activityHistory,
+    };
+  }
+
+  private classifyLocationStateForCard(
+    card: ChildAppMonitoringCardData,
+    nowMs: number = Date.now()
+  ):
+    | 'LOCATION_AVAILABLE'
+    | 'LOCATION_PERMISSION_DENIED'
+    | 'LOCATION_UNAVAILABLE'
+    | 'LOCATION_STALE'
+    | 'APP_OFFLINE'
+    | 'LOCATION_NOT_CONFIGURED' {
+    if (
+      card.location.locationStatus === 'PERMISSION REVOKED' ||
+      card.location.osLocationPermission === 'denied' ||
+      card.location.osLocationPermission === 'revoked'
+    ) {
+      return 'LOCATION_PERMISSION_DENIED';
+    }
+    const hasValidGps =
+      card.location.latitude !== null &&
+      card.location.longitude !== null &&
+      Number.isFinite(card.location.latitude) &&
+      Number.isFinite(card.location.longitude) &&
+      card.location.latitude >= -90 &&
+      card.location.latitude <= 90 &&
+      card.location.longitude >= -180 &&
+      card.location.longitude <= 180;
+
+    if (card.heartbeat.monitorState === 'OFFLINE' || card.heartbeat.monitorState === 'DISCONNECTED') {
+      if (!hasValidGps) {
+        return card.satellite?.status === 'CONFIGURED'
+          ? 'APP_OFFLINE'
+          : 'LOCATION_NOT_CONFIGURED';
+      }
+      return 'APP_OFFLINE';
+    }
+
+    if (!hasValidGps) {
+      return card.satellite?.status === 'CONFIGURED'
+        ? 'LOCATION_UNAVAILABLE'
+        : 'LOCATION_NOT_CONFIGURED';
+    }
+
+    const capturedMs = card.location.capturedAt ? Date.parse(card.location.capturedAt) : NaN;
+    const staleThresholdMs = 30 * 60 * 1000; // 30 minutes
+    if (Number.isFinite(capturedMs) && nowMs - capturedMs > staleThresholdMs) {
+      return 'LOCATION_STALE';
+    }
+
+    return 'LOCATION_AVAILABLE';
+  }
+
+  /**
+   * Returns strictly real, valid, non-fabricated, consent-permitted Child App GPS markers
+   * for Google Maps visualization, separating live GPS telemetry from static site references.
+   */
+  public getMapMarkersData(nowMs: number = Date.now()) {
+    const { apps, summary } = this.listChildAppsMonitoringCards({}, nowMs);
+    const markers: Array<{
+      appRegistrationId: string;
+      registrationId: string;
+      appName: string;
+      platform: string;
+      environment: string;
+      status: string;
+      monitorState: string;
+      locationState:
+        | 'LOCATION_AVAILABLE'
+        | 'LOCATION_STALE'
+        | 'APP_OFFLINE';
+      latitude: number;
+      longitude: number;
+      accuracyMeters: number | null;
+      capturedAt: string | null;
+      city: string | null;
+      country: string | null;
+      isStale: boolean;
+    }> = [];
+
+    const stateCounts = {
+      LOCATION_AVAILABLE: 0,
+      LOCATION_PERMISSION_DENIED: 0,
+      LOCATION_UNAVAILABLE: 0,
+      LOCATION_STALE: 0,
+      APP_OFFLINE: 0,
+      LOCATION_NOT_CONFIGURED: 0,
+    };
+
+    for (const card of apps) {
+      const state = this.classifyLocationStateForCard(card, nowMs);
+      stateCounts[state] += 1;
+
+      if (
+        (state === 'LOCATION_AVAILABLE' ||
+          state === 'LOCATION_STALE' ||
+          state === 'APP_OFFLINE') &&
+        card.location.latitude !== null &&
+        card.location.longitude !== null &&
+        Number.isFinite(card.location.latitude) &&
+        Number.isFinite(card.location.longitude) &&
+        card.location.latitude >= -90 &&
+        card.location.latitude <= 90 &&
+        card.location.longitude >= -180 &&
+        card.location.longitude <= 180
+      ) {
+        markers.push({
+          appRegistrationId: card.identity.appRegistrationId,
+          registrationId: card.identity.registrationId || `M2-REG-${card.identity.appRegistrationId}`,
+          appName: card.identity.appName,
+          platform: card.identity.platform,
+          environment: card.identity.environment || 'production',
+          status: card.identity.status,
+          monitorState: card.heartbeat.monitorState,
+          locationState: state,
+          latitude: card.location.latitude,
+          longitude: card.location.longitude,
+          accuracyMeters: card.location.accuracyMeters,
+          capturedAt: card.location.capturedAt,
+          city: card.location.city,
+          country: card.location.country,
+          isStale: state === 'LOCATION_STALE' || state === 'APP_OFFLINE',
+        });
+      }
+    }
+
+    return {
+      generatedAt: new Date(nowMs).toISOString(),
+      totalApps: apps.length,
+      markerCount: markers.length,
+      stateCounts,
+      summary,
+      markers,
+    };
+  }
+
+  public getEcosystemSnapshot(options?: {
+    googleMapsConfigured?: boolean;
+    durablePersistenceEnabled?: boolean;
+    nowMs?: number;
+  }): M2TrackingEcosystemSnapshot {
+    const nowMs = options?.nowMs ?? Date.now();
+    const list = this.listChildAppsMonitoringCards({}, nowMs);
+    const hasMapsKey =
+      options?.googleMapsConfigured ??
+      (typeof process !== 'undefined' && Boolean(process.env?.VITE_GOOGLE_MAPS_API_KEY?.trim()));
+    return buildUnifiedEcosystemSnapshot({
+      allCards: list.apps,
+      googleMapsConfigured: hasMapsKey,
+      durablePersistenceEnabled: options?.durablePersistenceEnabled ?? false,
+      nowMs,
+    });
   }
 
   public internalGetMutableSnapshot(): ChildTrackingInfrastructureSnapshot {

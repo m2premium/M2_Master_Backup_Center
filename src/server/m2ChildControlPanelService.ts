@@ -8,7 +8,10 @@
 // - Enforces strict per-app isolation, application identity validation, confirmation checks, and audit logging.
 
 import crypto from 'crypto';
-import { m2UniversalChildTrackingApiProvider } from '../services/m2UniversalChildTrackingApiProvider.js';
+import {
+  isAppVisibleInTrackingEnvironment,
+  m2UniversalChildTrackingApiProvider,
+} from '../services/m2UniversalChildTrackingApiProvider.js';
 import {
   ChildAppMonitoringCardData,
   RegisteredChildAppRecord,
@@ -569,7 +572,10 @@ export class M2ChildControlPanelService {
     >();
 
     for (const app of providerSnap.registeredApps) {
-      if (m2AuthoritativeModuleRegistryService.isApplicationDeleted(app.appRegistrationId)) {
+      if (
+        !isAppVisibleInTrackingEnvironment(app.appRegistrationId) ||
+        m2AuthoritativeModuleRegistryService.isApplicationDeleted(app.appRegistrationId)
+      ) {
         continue;
       }
       byId.set(app.appRegistrationId, {
@@ -580,7 +586,10 @@ export class M2ChildControlPanelService {
     }
 
     for (const cred of creds) {
-      if (m2AuthoritativeModuleRegistryService.isApplicationDeleted(cred.appRegistrationId)) {
+      if (
+        !isAppVisibleInTrackingEnvironment(cred.appRegistrationId) ||
+        m2AuthoritativeModuleRegistryService.isApplicationDeleted(cred.appRegistrationId)
+      ) {
         continue;
       }
       const existing = byId.get(cred.appRegistrationId);
@@ -595,6 +604,9 @@ export class M2ChildControlPanelService {
     }
 
     for (const authApp of m2AuthoritativeModuleRegistryService.getPart2UniversalApps()) {
+      if (!isAppVisibleInTrackingEnvironment(authApp.appId)) {
+        continue;
+      }
       if (!byId.has(authApp.appId)) {
         const synthesizedProviderApp: RegisteredChildAppRecord = {
           appRegistrationId: authApp.appId,

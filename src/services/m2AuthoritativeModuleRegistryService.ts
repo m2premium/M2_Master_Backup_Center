@@ -3768,9 +3768,38 @@ class M2AuthoritativeModuleRegistryService {
   }
 
   private getDeduplicatedActiveApps(): AuthoritativeApplicationCore[] {
+    const excludedMockSeedIds = new Set<string>([
+      'PROJ-M2-NEXUS-01',
+      'PROJ-FLEET-MOBILE-02',
+      'PROJ-QUANTUM-GW-03',
+      'PROJ-AERO-DESKTOP-04',
+      'CHILD-APP-001',
+      'CHILD-APP-002',
+      'CHILD-APP-003',
+      'M2-CA-1002',
+    ]);
+    let isProd = false;
+    if (typeof process !== 'undefined' && process.env) {
+      if (process.env.NODE_ENV === 'production' || process.env.M2_TRACKING_DEPLOYED === 'true') {
+        isProd = true;
+      }
+    }
+    try {
+      const viteEnv = (import.meta as any)?.env;
+      if (viteEnv?.PROD === true || viteEnv?.MODE === 'production') {
+        isProd = true;
+      }
+    } catch {
+      // ignore outside vite
+    }
+    if (isProd) {
+      excludedMockSeedIds.add('M2-CA-1001');
+    }
+
     const map = new Map<string, AuthoritativeApplicationCore>();
     for (const app of this.applications) {
       if (!app || !app.appId || app.deleted) continue;
+      if (excludedMockSeedIds.has(app.appId.trim().toUpperCase())) continue;
       const existing = map.get(app.appId);
       if (!existing || app.recordVersion >= existing.recordVersion) {
         map.set(app.appId, app);

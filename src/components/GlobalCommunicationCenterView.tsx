@@ -80,14 +80,57 @@ import {
 import { m2GlobalCommunicationChannelService } from '../services/m2GlobalCommChannel';
 import { m2ApplicationIdentityService } from '../services/m2ApplicationIdentityService';
 import { M2ModuleHeroCard } from './common/M2ModuleHeroCard';
+import { M2TrackingEcosystemSyncPanel } from './common/M2TrackingEcosystemSyncPanel';
 import { m2AuthoritativeModuleRegistryService } from '../services/m2AuthoritativeModuleRegistryService';
+import {
+  TRACKING_DEV_SEED_APP_IDS,
+  TRACKING_EXCLUDED_MOCK_APP_IDS,
+  isTrackingProductionDeployment,
+} from '../services/m2UniversalChildTrackingApiProvider';
+
+const GLOBAL_COMM_STANDBY_TEST_APP_ID = 'MANUAL-DEV-WORKSPACE-001';
+const GLOBAL_COMM_MOCK_APP_IDS = new Set<string>(
+  initialConnectedApps.map((a) => a.id.trim().toUpperCase())
+);
+
+function isGlobalCommTestOrExcludedApp(appId: string): boolean {
+  const id = (appId || '').trim().toUpperCase();
+  if (!id) return true;
+  return (
+    TRACKING_EXCLUDED_MOCK_APP_IDS.has(id) ||
+    TRACKING_DEV_SEED_APP_IDS.has(id) ||
+    GLOBAL_COMM_MOCK_APP_IDS.has(id)
+  );
+}
 
 function buildPart2ConnectedApps(): ConnectedAppRecord[] {
+  const isProd = isTrackingProductionDeployment();
   const part2 = m2AuthoritativeModuleRegistryService.getPart2UniversalApps();
-  const baseById = new Map<string, ConnectedAppRecord>(initialConnectedApps.map((a) => [a.id, a]));
-  const merged: ConnectedAppRecord[] = [...initialConnectedApps];
+  const merged: ConnectedAppRecord[] = [];
+
+  if (!isProd && initialConnectedApps.length > 0) {
+    const standbyBase =
+      initialConnectedApps.find((a) => a.id === GLOBAL_COMM_STANDBY_TEST_APP_ID) ||
+      initialConnectedApps[0];
+    merged.push({
+      ...standbyBase,
+      name: `${standbyBase.name} [TEST STANDBY]`,
+      connectionStatus: 'CONNECTING',
+      lastCommunication: 'Awaiting new app registration',
+      healthStatus: 'WARNING',
+      communicationStatus: 'IDLE',
+      groupIds: ['GRP-ALL'],
+      pendingQueueCount: 0,
+    });
+  }
 
   for (const app of part2) {
+    const normalizedId = (app.appId || '').trim().toUpperCase();
+    // Skip all seeded mock / test apps so only real newly registered apps merge in
+    if (isGlobalCommTestOrExcludedApp(normalizedId)) {
+      continue;
+    }
+
     const connStatus: AppConnectionStatus =
       app.operationalState.credentialStatus === 'REVOKED'
         ? 'QUARANTINED'
@@ -98,48 +141,36 @@ function buildPart2ConnectedApps(): ConnectedAppRecord[] {
         ? 'CONNECTING'
         : 'OFFLINE';
 
-    const existing = baseById.get(app.appId);
-    if (existing) {
-      const idx = merged.findIndex((m) => m.id === app.appId);
-      if (idx !== -1) {
-        merged[idx] = {
-          ...existing,
-          name: app.appName,
-          version: app.currentVersion,
-          connectionStatus: connStatus,
-          healthStatus:
-            app.operationalState.healthStatus === 'ONLINE'
-              ? 'HEALTHY'
-              : app.operationalState.healthStatus === 'ERROR'
-              ? 'CRITICAL'
-              : 'WARNING',
-        };
-      }
-    } else {
-      merged.unshift({
-        id: app.appId,
-        name: `${app.appName} (${app.applicationOrigin})`,
-        version: app.currentVersion,
-        platform: app.platform.toUpperCase() === 'ANDROID' ? 'ANDROID' : app.platform.toUpperCase() === 'IOS' ? 'IOS' : 'WEB',
-        connectionStatus: connStatus,
-        lastCommunication: app.operationalState.lastHeartbeatAt || 'Just now',
-        healthStatus:
-          app.operationalState.healthStatus === 'ONLINE'
-            ? 'HEALTHY'
-            : app.operationalState.healthStatus === 'ERROR'
-            ? 'CRITICAL'
-            : 'WARNING',
-        communicationStatus: 'IDLE',
-        groupIds: ['GRP-ALL'],
-        endpointUrl: app.operationalState.externalEndpoint || `https://internal.m2.local/apps/${app.appId.toLowerCase()}/rpc`,
-        encryptionMode: 'TLS 1.3 + AES-256-GCM',
-        zeroTrustVerified: true,
-        ipAddress: '10.244.0.99',
-        latencyMs: app.operationalState.measuredLatencyMs ?? 18,
-        capabilities: ['COMMAND_EXEC', 'STATUS_REPORT', 'REGISTRY_SYNC'],
-        pendingQueueCount: 0,
-      });
-    }
+    merged.unshift({
+      id: app.appId,
+      name: `${app.appName} (${app.applicationOrigin})`,
+      version: app.currentVersion,
+      platform:
+        app.platform.toUpperCase() === 'ANDROID'
+          ? 'ANDROID'
+          : app.platform.toUpperCase() === 'IOS'
+          ? 'IOS'
+          : 'WEB',
+      connectionStatus: connStatus,
+      lastCommunication: app.operationalState.lastHeartbeatAt || 'Just now',
+      healthStatus:
+        app.operationalState.healthStatus === 'ONLINE'
+          ? 'HEALTHY'
+          : app.operationalState.healthStatus === 'ERROR'
+          ? 'CRITICAL'
+          : 'WARNING',
+      communicationStatus: 'IDLE',
+      groupIds: ['GRP-ALL'],
+      endpointUrl:
+        app.operationalState.externalEndpoint ||
+        `https://internal.m2.local/apps/${app.appId.toLowerCase()}/rpc`,
+      encryptionMode: 'TLS 1.3 + AES-256-GCM',
+      zeroTrustVerified: true,
+      ipAddress: '10.244.0.99',
+      latencyMs: app.operationalState.measuredLatencyMs ?? 18,
+      capabilities: ['COMMAND_EXEC', 'STATUS_REPORT', 'REGISTRY_SYNC'],
+      pendingQueueCount: 0,
+    });
   }
   return merged;
 }
@@ -173,7 +204,21 @@ export const GlobalCommunicationCenterView: React.FC<GlobalCommunicationCenterVi
   // Core Data States
   const [moduleState, setModuleState] = useState<GlobalCommunicationState>(initialModuleState);
   const [apps, setApps] = useState<ConnectedAppRecord[]>(() => buildPart2ConnectedApps());
-  const [groups, setGroups] = useState<AppGroupRecord[]>(initialAppGroups);
+  const [groups, setGroups] = useState<AppGroupRecord[]>(() => {
+    const initialApps = buildPart2ConnectedApps();
+    const visibleIds = new Set(initialApps.map((a) => a.id));
+    return initialAppGroups.map((g) => ({
+      ...g,
+      appIds:
+        g.id === 'GRP-ALL'
+          ? initialApps.map((a) => a.id)
+          : g.appIds.filter((id) => visibleIds.has(id)),
+      description:
+        g.id === 'GRP-ALL'
+          ? `Universal target containing all connected and authorized applications (${initialApps.length})`
+          : g.description,
+    }));
+  });
   const [messages, setMessages] = useState<CommunicationMessage[]>(initialMessages);
   const [acks, setAcks] = useState<MessageAckRecord[]>(initialAcks);
   const [queue, setQueue] = useState<CommunicationQueueItem[]>(initialQueueItems);
@@ -181,9 +226,25 @@ export const GlobalCommunicationCenterView: React.FC<GlobalCommunicationCenterVi
   const [snapshots, setSnapshots] = useState<CommunicationSnapshot[]>(initialSnapshots);
 
   useEffect(() => {
-    const unsub = m2AuthoritativeModuleRegistryService.subscribe(() => {
-      setApps(buildPart2ConnectedApps());
-    });
+    const syncApps = () => {
+      const nextApps = buildPart2ConnectedApps();
+      const visibleIds = new Set(nextApps.map((a) => a.id));
+      setApps(nextApps);
+      setGroups((prev) =>
+        prev.map((g) => ({
+          ...g,
+          appIds:
+            g.id === 'GRP-ALL'
+              ? nextApps.map((a) => a.id)
+              : g.appIds.filter((id) => visibleIds.has(id)),
+          description:
+            g.id === 'GRP-ALL'
+              ? `Universal target containing all connected and authorized applications (${nextApps.length})`
+              : g.description,
+        }))
+      );
+    };
+    const unsub = m2AuthoritativeModuleRegistryService.subscribe(syncApps);
     return unsub;
   }, []);
 
@@ -226,13 +287,13 @@ export const GlobalCommunicationCenterView: React.FC<GlobalCommunicationCenterVi
     {
       id: 'SUGG-1',
       title: 'Draft Scheduled Maintenance Broadcast',
-      text: 'Compose a multi-channel notice alerting all 11 applications to an upcoming 2-minute maintenance window with telemetry buffer preservation.',
+      text: 'Compose a multi-channel notice alerting registered applications to an upcoming 2-minute maintenance window with telemetry buffer preservation.',
       actionType: 'DRAFT_MAINTENANCE',
     },
     {
       id: 'SUGG-2',
       title: 'Analyze Offline Retention & Unreachable Nodes',
-      text: 'Scan queue items for Edge IoT Gateway Container and generate delivery retry recommendation.',
+      text: 'Scan queue items for pending or standby applications and generate delivery retry recommendation.',
       actionType: 'ANALYZE_OFFLINE',
     },
     {
@@ -244,12 +305,10 @@ export const GlobalCommunicationCenterView: React.FC<GlobalCommunicationCenterVi
   ]);
   const [aiLogOutput, setAiLogOutput] = useState<string | null>(null);
 
-  // Live Console Events Stream simulation
+  // Live Console Events Stream
   const [liveEvents, setLiveEvents] = useState<Array<{ id: string; time: string; type: 'INBOUND' | 'OUTBOUND' | 'ACK' | 'DROP' | 'QUEUE'; message: string }>>([
-    { id: 'EV-1', time: '07:10:55', type: 'INBOUND', message: 'HEALTH-AI-MONITOR-MODULE-001 pushed CPU/Memory metric digest.' },
-    { id: 'EV-2', time: '07:10:42', type: 'ACK', message: 'APP-STOREFRONT-WEB acknowledged MSG-000012 (COMPLETED).' },
-    { id: 'EV-3', time: '07:09:18', type: 'OUTBOUND', message: 'M2-AI-MASTER heartbeat broadcast to 11 registered endpoints.' },
-    { id: 'EV-4', time: '07:08:05', type: 'DROP', message: 'APP-CONTAINER-EDGE unreachable; payload queued under offline policy.' },
+    { id: 'EV-1', time: '07:10:55', type: 'QUEUE', message: 'GLOBAL-COMM standby queue armed — awaiting new app registration.' },
+    { id: 'EV-2', time: '07:10:42', type: 'INBOUND', message: '16 mock/test application entries removed from Global Message registry.' },
   ]);
 
   // Toast Notification
@@ -262,6 +321,8 @@ export const GlobalCommunicationCenterView: React.FC<GlobalCommunicationCenterVi
 
   // Calculations for Compact Header (as required by specification)
   const connectedAppsCount = apps.length;
+  const realRegisteredAppsCount = apps.filter((a) => !isGlobalCommTestOrExcludedApp(a.id)).length;
+  const isAwaitingNewAppRegistration = realRegisteredAppsCount === 0;
   const onlineAppsCount = apps.filter((a) => a.connectionStatus === 'ONLINE').length;
   const offlineAppsCount = apps.filter((a) => a.connectionStatus === 'OFFLINE' || a.connectionStatus === 'QUARANTINED').length;
   const totalMessagesCount = messages.length;
@@ -269,7 +330,7 @@ export const GlobalCommunicationCenterView: React.FC<GlobalCommunicationCenterVi
   const pendingMessagesCount = queue.filter((q) => q.status === 'QUEUED' || q.status === 'PENDING_OFFLINE' || q.status === 'RETRY_WAIT').length;
   const activeBroadcastCount = messages.filter((m) => m.targetMode === 'GLOBAL_BROADCAST' && (m.status === 'DELIVERED' || m.status === 'QUEUED' || m.status === 'SENT')).length;
 
-  const communicationHealthStatus = offlineAppsCount > 2 ? 'ERROR' : offlineAppsCount > 0 || pendingMessagesCount > 5 ? 'WARNING' : 'HEALTHY';
+  const communicationHealthStatus = offlineAppsCount > 2 ? 'ERROR' : isAwaitingNewAppRegistration || offlineAppsCount > 0 || pendingMessagesCount > 5 ? 'WARNING' : 'HEALTHY';
 
   // Helper: Append Audit Record
   const logAudit = (action: string, details: string, target: string, severity: 'INFO' | 'WARNING' | 'CRITICAL' | 'SUCCESS' = 'INFO') => {
@@ -840,7 +901,7 @@ export const GlobalCommunicationCenterView: React.FC<GlobalCommunicationCenterVi
         setDispatchTargetId('GRP-ALL');
         setActiveSubTab('dispatch');
         setDispatchStep(1);
-        setAiLogOutput('AI drafted a high-priority Maintenance Broadcast for all 11 applications. Redirected to Dispatch Composer.');
+        setAiLogOutput(`AI drafted a high-priority Maintenance Broadcast for ${apps.length} registered application${apps.length === 1 ? '' : 's'}. Redirected to Dispatch Composer.`);
         showToast('AI Draft populated in Dispatch Composer.', 'success');
       } else if (actionType === 'ANALYZE_OFFLINE' || customText?.toLowerCase().includes('offline')) {
         setAiLogOutput(
@@ -983,6 +1044,14 @@ Module ID: GLOBAL-COMMUNICATION-CENTER-MODULE-001 (V1.0.0)
           }
         />
 
+        <div className="mt-3">
+          <M2TrackingEcosystemSyncPanel
+            activeModule="GLOBAL_COMMUNICATION"
+            onNavigateToTab={setActiveTab}
+            compact
+          />
+        </div>
+
         {/* ══════════════════════════════════════════════════════════════════ */}
         {/* COMPACT MAIN INTERFACE METRICS (ADJUSTABLE BASE ON SCREEN)        */}
         {/* ══════════════════════════════════════════════════════════════════ */}
@@ -1066,6 +1135,46 @@ Module ID: GLOBAL-COMMUNICATION-CENTER-MODULE-001 (V1.0.0)
               {communicationHealthStatus}
             </div>
           </div>
+        </div>
+
+        {/* Waiting Queue Status Banner */}
+        <div
+          className={`mt-3 px-4 py-2.5 rounded-xl border-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2 ${
+            isAwaitingNewAppRegistration
+              ? 'bg-amber-950/35 border-amber-400/70 text-amber-100'
+              : 'bg-emerald-950/35 border-emerald-400/70 text-emerald-100'
+          }`}
+        >
+          <div className="flex items-center gap-2.5">
+            {isAwaitingNewAppRegistration ? (
+              <Clock className="h-4 w-4 text-amber-300 shrink-0" />
+            ) : (
+              <CheckCircle2 className="h-4 w-4 text-emerald-300 shrink-0" />
+            )}
+            <div className="text-xs font-mono">
+              <span className="font-black uppercase tracking-wider">
+                {isAwaitingNewAppRegistration
+                  ? 'AWAITING NEW APP REGISTRATION'
+                  : `${realRegisteredAppsCount} REAL APP${realRegisteredAppsCount === 1 ? '' : 'S'} REGISTERED`}
+              </span>
+              <span className="ml-2 text-[11px] opacity-90">
+                {isAwaitingNewAppRegistration
+                  ? connectedAppsCount > 0
+                    ? `Test entries trimmed to ${connectedAppsCount} standby node. Newly registered applications will appear here automatically.`
+                    : 'Zero test entries loaded in production. Waiting for the first real application registration.'
+                  : 'Synchronized with the M2 Master central registry.'}
+              </span>
+            </div>
+          </div>
+          <span
+            className={`text-[10px] font-mono font-bold px-2.5 py-1 rounded-lg border whitespace-nowrap ${
+              isAwaitingNewAppRegistration
+                ? 'bg-amber-500/15 border-amber-400/70 text-amber-200'
+                : 'bg-emerald-500/15 border-emerald-400/70 text-emerald-200'
+            }`}
+          >
+            {isAwaitingNewAppRegistration ? 'STANDBY QUEUE ACTIVE' : 'LIVE REGISTRY SYNC'}
+          </span>
         </div>
       </div>
 
@@ -1756,6 +1865,28 @@ Module ID: GLOBAL-COMMUNICATION-CENTER-MODULE-001 (V1.0.0)
                 </select>
               </div>
             </div>
+
+            {/* Registration Queue Banner inside Connected Apps Tab */}
+            {isAwaitingNewAppRegistration && (
+              <div className="bg-amber-950/35 border-2 border-amber-400/70 rounded-xl px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                <div className="flex items-center gap-2.5">
+                  <Radio className="h-4 w-4 text-amber-300 shrink-0" />
+                  <div>
+                    <div className="text-xs font-mono font-black uppercase tracking-wider text-amber-200">
+                      AWAITING NEW APP REGISTRATION
+                    </div>
+                    <div className="text-[11px] text-amber-100/85">
+                      {connectedAppsCount > 0
+                        ? `Only ${connectedAppsCount} standby test app is kept for verification. All other mock apps were removed; newly registered apps will join automatically.`
+                        : 'Production deployment starts clean with 0 test apps. Waiting for the first real registered application.'}
+                    </div>
+                  </div>
+                </div>
+                <span className="text-[10px] font-mono font-bold px-2.5 py-1 rounded-lg border border-amber-400/70 bg-amber-500/15 text-amber-200 whitespace-nowrap">
+                  QUEUE: WAITING
+                </span>
+              </div>
+            )}
 
             {/* Apps Grid */}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">

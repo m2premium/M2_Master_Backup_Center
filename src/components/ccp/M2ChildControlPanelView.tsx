@@ -36,6 +36,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { M2ModuleSkinWrapper } from '../common/M2ModuleSkinWrapper';
+import { M2TrackingEcosystemSyncPanel } from '../common/M2TrackingEcosystemSyncPanel';
 import { m2AuthoritativeModuleRegistryService } from '../../services/m2AuthoritativeModuleRegistryService';
 import { m2AuthService } from '../../services/m2AuthService';
 import { M2ChildAppDetailDashboard } from './M2ChildAppDetailDashboard';
@@ -1034,6 +1035,11 @@ export const M2ChildControlPanelView: React.FC<M2ChildControlPanelViewProps> = (
               </aside>
 
               <main className="flex-1 min-w-0 w-full space-y-5">
+                <M2TrackingEcosystemSyncPanel
+                  activeModule="CONTROL_PANEL"
+                  onNavigateToTab={onNavigateToTab}
+                  compact
+                />
                 {loadError && (
                   <div className="rounded-xl border border-rose-500/40 bg-rose-950/25 px-4 py-3 text-xs font-mono text-rose-200">
                     {loadError}

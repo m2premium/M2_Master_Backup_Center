@@ -41,11 +41,14 @@ import {
   APP_CATEGORIES,
   buildSampleRegistrationJson,
   JsonImportValidationReport,
+  REQUIRED_MANIFEST_ORGANIZATION_NAME,
+  REQUIRED_MANIFEST_OWNER_NAME,
   SUPPORTED_COMM_CAPABILITIES,
   SUPPORTED_COMM_PROTOCOLS,
   SUPPORTED_ENVIRONMENTS,
   SUPPORTED_PLATFORMS,
 } from '../../services/m2DualRegistrationSchema';
+import { useFatherTrackerAccess } from './M2FatherTrackerAccessGate';
 
 type RegistrationOption = 'MANUAL' | 'JSON_IMPORT';
 type SnippetTab = 'JSON' | 'JS' | 'TS';
@@ -67,6 +70,7 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
   activeOptionOverride,
   onOptionChange,
 }) => {
+  const { getAuthHeaders, handleUnauthorized } = useFatherTrackerAccess();
   const [option, setOption] = useState<RegistrationOption>('MANUAL');
   const [showHistory, setShowHistory] = useState(false);
 
@@ -86,9 +90,11 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
   const [appName, setAppName] = useState('');
   const [packageId, setPackageId] = useState('');
   const [platform, setPlatform] = useState<RegisteredChildAppRecord['platform']>('Android');
-  const [category, setCategory] = useState<string>(APP_CATEGORIES[0]);
+  const [category, setCategory] = useState<string>('General');
   const [environment, setEnvironment] = useState<AppRegistrationEnvironment>('production');
-  const [owner, setOwner] = useState('');
+  const [owner, setOwner] = useState(REQUIRED_MANIFEST_OWNER_NAME);
+  const [organization, setOrganization] = useState(REQUIRED_MANIFEST_ORGANIZATION_NAME);
+  const [productUrl, setProductUrl] = useState('');
   const [heartbeatInterval, setHeartbeatInterval] = useState('30');
   const [protocol, setProtocol] = useState<GlobalCommunicationProtocol>('TLS1.3_ZTR');
   const [capabilities, setCapabilities] = useState<string[]>([
@@ -138,7 +144,14 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
   const loadHistory = useCallback(async () => {
     setLoadingHistory(true);
     try {
-      const res = await fetch('/api/m2-child-tracking/registration/history?limit=30');
+      const res = await fetch('/api/m2-child-tracking/registration/history?limit=30', {
+        headers: { ...getAuthHeaders() },
+        cache: 'no-store',
+      });
+      if (res.status === 401) {
+        handleUnauthorized();
+        return;
+      }
       if (res.ok) {
         const data = await res.json();
         if (data?.success) {
@@ -151,7 +164,7 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
     } finally {
       setLoadingHistory(false);
     }
-  }, []);
+  }, [getAuthHeaders, handleUnauthorized]);
 
   useEffect(() => {
     if (showHistory) {
@@ -237,6 +250,8 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
         category,
         environment,
         owner: owner.trim(),
+        organization: organization.trim() || null,
+        productUrl: productUrl.trim() || null,
         heartbeatIntervalSeconds: Math.round(hbNum),
         globalCommProtocol: protocol,
         globalCommCapabilities: capabilities,
@@ -246,9 +261,13 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
 
       const res = await fetch('/api/m2-child-tracking/registration/manual', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify(payload),
       });
+      if (res.status === 401) {
+        handleUnauthorized();
+        return;
+      }
       const body = await res.json();
 
       if (!res.ok || !body.success) {
@@ -270,6 +289,9 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
       setAppId('');
       setAppName('');
       setPackageId('');
+      setOwner(REQUIRED_MANIFEST_OWNER_NAME);
+      setOrganization(REQUIRED_MANIFEST_ORGANIZATION_NAME);
+      setProductUrl('');
       setSatelliteLat('');
       setSatelliteLng('');
       setManualErrors([]);
@@ -330,9 +352,13 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
     try {
       const res = await fetch('/api/m2-child-tracking/registration/validate', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({ rawJson: jsonText }),
       });
+      if (res.status === 401) {
+        handleUnauthorized();
+        return;
+      }
       setValidationProgress(80);
       const body = await res.json();
       if (body?.report) {
@@ -370,12 +396,16 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
     try {
       const res = await fetch('/api/m2-child-tracking/registration/import', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
         body: JSON.stringify({
           rawJson: jsonText,
           fileName: fileName || 'pasted-import.json',
         }),
       });
+      if (res.status === 401) {
+        handleUnauthorized();
+        return;
+      }
       const body = await res.json();
 
       if (body?.batch) {
@@ -419,6 +449,71 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
     setLastBatch(null);
   };
 
+  const handleRecoverDuplicate = async (
+    pkgOrId: string,
+    preview: {
+      appName: string;
+      category: string;
+      environment: string;
+      productUrl: string;
+      communicationProtocol: string;
+      communicationCapabilities: string[];
+    }
+  ) => {
+    if (!pkgOrId || pkgOrId === '—') {
+      onNotify(false, 'Package ID is required to recover an existing registration.');
+      return;
+    }
+    setImporting(true);
+    try {
+      const res = await fetch(
+        `/api/m2-child-tracking/registration/${encodeURIComponent(pkgOrId)}/recover`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', ...getAuthHeaders() },
+          body: JSON.stringify({
+            appName: preview.appName !== '—' ? preview.appName : undefined,
+            category: preview.category !== '—' ? preview.category : undefined,
+            environment:
+              preview.environment === 'development' ||
+              preview.environment === 'staging' ||
+              preview.environment === 'production'
+                ? preview.environment
+                : undefined,
+            appUrl: preview.productUrl && preview.productUrl !== '—' ? preview.productUrl : undefined,
+            globalCommProtocol:
+              preview.communicationProtocol && preview.communicationProtocol !== '—'
+                ? preview.communicationProtocol
+                : undefined,
+            globalCommCapabilities:
+              preview.communicationCapabilities.length > 0
+                ? preview.communicationCapabilities
+                : undefined,
+          }),
+        }
+      );
+      if (res.status === 401) {
+        handleUnauthorized();
+        return;
+      }
+      const body = await res.json();
+      if (!res.ok || !body?.success) {
+        onNotify(false, body?.error || 'Could not recover existing registration.');
+        return;
+      }
+      await onRegistered();
+      if (showHistory) await loadHistory();
+      onNotify(
+        true,
+        `Recovered "${body.app.appName}" in place preserving original ID ${body.app.appRegistrationId}.`
+      );
+    } catch {
+      onNotify(false, 'Network error while updating existing registration.');
+    } finally {
+      setImporting(false);
+    }
+  };
+
   const handleRetryFailedRecords = () => {
     if (!lastBatch) return;
     let parsed: unknown;
@@ -458,7 +553,10 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
     if (!active) return;
 
     const tokens = tokensOverride ?? ownerAuthTokens;
-    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      ...getAuthHeaders(),
+    };
     if (tokens) {
       headers['x-m2-vault-session'] = tokens.sessionToken;
       headers['x-m2-csrf-token'] = tokens.csrfToken;
@@ -643,7 +741,7 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
                 required
                 value={appName}
                 onChange={(e) => setAppName(e.target.value)}
-                placeholder="e.g. M2 SafeRoute Tracker"
+                placeholder="e.g. Example Child App"
                 className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
               />
             </div>
@@ -657,7 +755,7 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
                 required
                 value={packageId}
                 onChange={(e) => setPackageId(e.target.value)}
-                placeholder="com.m2.child.saferoute"
+                placeholder="org.example.app"
                 className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
               />
             </div>
@@ -737,8 +835,34 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
                 required
                 value={owner}
                 onChange={(e) => setOwner(e.target.value)}
-                placeholder="ops@m2master.example"
+                placeholder="owner@example.org"
                 className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-slate-300 font-medium block">
+                Organization <span className="text-slate-500">(optional)</span>
+              </label>
+              <input
+                type="text"
+                value={organization}
+                onChange={(e) => setOrganization(e.target.value)}
+                placeholder="Optional organization name"
+                className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-slate-300 font-medium block">
+                Product URL <span className="text-slate-500">(optional)</span>
+              </label>
+              <input
+                type="url"
+                value={productUrl}
+                onChange={(e) => setProductUrl(e.target.value)}
+                placeholder="https://example.org"
+                className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
               />
             </div>
 
@@ -969,7 +1093,7 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
               }}
               rows={7}
               spellCheck={false}
-              placeholder='[{"appName":"M2 App","packageId":"com.m2.app",...}]'
+              placeholder='[{"appName":"Example App","packageId":"org.example.app",...}]'
               className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 font-mono text-[11px] text-slate-100 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none"
             />
           </div>
@@ -1076,6 +1200,35 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
                 </div>
               </div>
 
+              {Array.isArray(validationReport.pipelineSteps) &&
+                validationReport.pipelineSteps.length > 0 && (
+                  <div className="rounded-lg border border-slate-800 bg-slate-900/50 p-2.5">
+                    <div className="mb-1.5 text-[10px] font-semibold uppercase tracking-wide text-slate-400">
+                      14-Step Validation Pipeline
+                    </div>
+                    <div className="grid grid-cols-1 gap-1 sm:grid-cols-2 lg:grid-cols-3 text-[10px]">
+                      {validationReport.pipelineSteps.map((s) => (
+                        <div
+                          key={s.step}
+                          className="flex items-center gap-1.5 rounded bg-slate-950/70 px-2 py-1"
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 shrink-0 rounded-full ${
+                              s.status === 'PASS'
+                                ? 'bg-emerald-400'
+                                : s.status === 'FAIL'
+                                ? 'bg-rose-400'
+                                : 'bg-amber-400'
+                            }`}
+                          />
+                          <span className="font-mono text-slate-400">{s.step}.</span>
+                          <span className="truncate text-slate-200">{s.label}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
               {(showPreview || validationReport.records.length > 0) && (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-[11px]">
@@ -1145,6 +1298,24 @@ export const M2DualAppRegistrationConsole: React.FC<M2DualAppRegistrationConsole
                                     • Warning: {w}
                                   </div>
                                 ))}
+                                {rec.isDuplicate && rec.preview.packageId && rec.preview.packageId !== '—' && (
+                                  <div className="pt-1">
+                                    <button
+                                      type="button"
+                                      disabled={importing}
+                                      onClick={() =>
+                                        void handleRecoverDuplicate(
+                                          rec.preview.packageId,
+                                          rec.preview
+                                        )
+                                      }
+                                      className="inline-flex items-center gap-1 rounded border border-amber-500/40 bg-amber-950/50 px-2 py-0.5 text-[10px] font-semibold text-amber-200 hover:bg-amber-900/60 disabled:opacity-50 cursor-pointer"
+                                    >
+                                      <RotateCw className="h-3 w-3" />
+                                      <span>Recover / Update Existing (No Duplicate)</span>
+                                    </button>
+                                  </div>
+                                )}
                               </td>
                             </tr>
                           )}

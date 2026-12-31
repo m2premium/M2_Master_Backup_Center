@@ -21,6 +21,7 @@ import {
   verifyChildAppAuthorization,
   verifyDeviceCredential,
 } from './m2UniversalChildTrackingSecurity';
+import { m2TrackingEcosystemEventBus } from './m2TrackingEcosystemSync';
 
 export interface GpsUpdateInput {
   appRegistrationId: string;
@@ -286,6 +287,15 @@ export class M2UniversalChildTrackingEngine {
       details: `GPS point ${point.id} verified & stored for child ${device.childId}.`,
     });
     m2UniversalChildTrackingApiProvider.internalCommitMutation();
+    m2TrackingEcosystemEventBus.publish({
+      type: 'LOCATION_UPDATED',
+      sourceModule: 'SATELLITE',
+      appRegistrationId: app.appRegistrationId,
+      registrationId: app.registrationId || null,
+      packageIdentity: app.packageIdentity,
+      summary: `Verified ${mode} GPS location received for "${app.appName}".`,
+      timestamp: point.recordedAt,
+    });
 
     return { success: true, location: point };
   }
