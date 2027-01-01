@@ -27,6 +27,14 @@ export interface OfflineMutation<T = any> {
   status: 'PENDING' | 'IN_FLIGHT' | 'COMMITTED' | 'FAILED';
   error?: string;
   conflictResolution?: 'LAST_WRITE_WINS' | 'LOCAL_KEPT' | 'REMOTE_KEPT' | 'MANUAL_MERGE';
+  idempotencyKey?: string;
+  tenantId?: string;
+  entityKey?: string;
+  baseVersion?: number;
+  checksum?: string;
+  lastAttemptAt?: string;
+  nextRetryAt?: number;
+  quarantinedReason?: string;
 }
 
 export interface SyncConflictRecord {

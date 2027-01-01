@@ -210,6 +210,7 @@ import { m2MasterApiFoundationService } from './src/server/m2MasterApiFoundation
 import { m2AutonomousGovernanceEngine } from './src/server/m2AutonomousGovernanceEngine.js';
 import { m2CrashAlphaRecoveryEngine } from './src/server/m2CrashAlphaRecoveryEngine.js';
 import { m2OwnerVaultAuthService } from './src/server/m2OwnerVaultAuthService.js';
+import { m2OfflineSyncReconciler } from './src/server/m2OfflineSyncReconciler.js';
 import {
   BOOTSTRAP_ADMIN_EMAIL,
   m2BootstrapAdminService,
@@ -1357,51 +1358,94 @@ async function startServer() {
     res.json({ success: true });
   });
 
-  // M2 Central Offline Synchronization Endpoints
+  // M2 Central Offline Synchronization Endpoints (Authoritative Background Reconciler)
   app.get('/api/sync/status', (req, res) => {
+    const stats = m2OfflineSyncReconciler.getStats();
     res.json({
       success: true,
       serverTime: new Date().toISOString(),
       status: 'ONLINE',
       mode: 'CENTRAL_AUTHORITATIVE',
-      acceptedEntities: ['application', 'workspace', 'cve_snapshot', 'navigation', 'settings', 'audit_log', 'database_config', 'custom'],
+      acceptedEntities: [
+        'M2_NOTE',
+        'M2_MEDIA',
+        'application',
+        'workspace',
+        'cve_snapshot',
+        'navigation',
+        'settings',
+        'audit_log',
+        'database_config',
+        'custom',
+      ],
+      reconciler: stats,
     });
   });
 
   app.post('/api/sync/offline-mutations', (req, res) => {
     try {
-      const { deviceId, mutations, clientTimestamp } = req.body;
-      const mutationList = Array.isArray(mutations) ? mutations : [];
-      const nowStr = new Date().toISOString().replace('T', ' ').substring(0, 19);
+      const body = req.body && typeof req.body === 'object' ? req.body : {};
+      const headerDevice = typeof req.headers['x-m2-device-id'] === 'string' ? req.headers['x-m2-device-id'] : '';
+      const headerTenant = typeof req.headers['x-m2-tenant-id'] === 'string' ? req.headers['x-m2-tenant-id'] : '';
 
-      // Process each queued offline mutation into the server's authoritative state
-      mutationList.forEach((m: any) => {
-        if (!m || !m.actionType) return;
-        
-        // Log sync audit record in system audit log
+      // Enforce consistent tenant context between header and body when both are supplied
+      if (headerTenant && body.tenantId && String(headerTenant).trim() !== String(body.tenantId).trim()) {
+        return res.status(403).json({
+          success: false,
+          error: 'Tenant isolation violation: mismatched tenant context',
+        });
+      }
+
+      const deviceId = String(body.deviceId || headerDevice || 'unknown-device').trim();
+      const tenantId = String(headerTenant || body.tenantId || 'default').trim();
+      const mutationList = Array.isArray(body.mutations) ? body.mutations : [];
+
+      if (mutationList.length > 250) {
+        return res.status(400).json({
+          success: false,
+          error: 'Batch size exceeds maximum limit of 250 mutations',
+        });
+      }
+
+      const result = m2OfflineSyncReconciler.reconcileBatch({
+        deviceId,
+        tenantId,
+        mutations: mutationList,
+        clientTimestamp: body.clientTimestamp,
+      });
+
+      // Record sanitized audit trail (never includes raw secrets, tokens, or payloads)
+      for (const evt of result.auditEvents) {
         auditLogs.unshift({
           id: `AUD-SYNC-${Date.now()}-${Math.random().toString(36).substring(2, 5).toUpperCase()}`,
-          timestamp: nowStr,
+          timestamp: result.syncedAt,
           category: 'SecurityEvent',
           actorEmail: 'm2-offline-sync@local.internal',
           actorRole: 'ROLE_SYSTEM',
-          targetComponent: `OFFLINE_SYNC_${m.entity || 'MUTATION'}`,
-          outcome: 'SUCCESS',
-          details: `Processed offline mutation (${m.id}) from device ${deviceId} for action ${m.actionType}`,
+          targetComponent: `OFFLINE_SYNC_${evt.entity}`,
+          outcome: evt.outcome === 'REJECTED' ? 'FAILURE' : 'SUCCESS',
+          details: evt.details,
           ipAddress: req.ip || '127.0.0.1',
           layerId: 'SEC-001',
         });
-      });
+      }
 
       res.json({
         success: true,
-        processedCount: mutationList.length,
-        syncedAt: nowStr,
-        message: `Successfully reconciled ${mutationList.length} offline mutations from client ${deviceId}`,
+        checkpointId: result.checkpointId,
+        stateHash: result.stateHash,
+        syncedAt: result.syncedAt,
+        processedCount: result.processedCount,
+        acknowledgedIds: result.acknowledgedIds,
+        duplicateIds: result.duplicateIds,
+        rejectedIds: result.rejectedIds,
+        conflicts: result.conflicts,
+        entityVersions: result.entityVersions,
+        message: `Reconciled ${result.acknowledgedIds.length} mutation(s), ${result.duplicateIds.length} duplicate(s), ${result.rejectedIds.length} rejected.`,
       });
     } catch (e: any) {
-      console.error('[Server Sync] Failed to process offline mutations:', e);
-      res.status(500).json({ success: false, error: e.message || 'Internal server error during sync' });
+      console.error('[Server Sync] Failed to process offline mutations:', e?.message || 'Error');
+      res.status(500).json({ success: false, error: 'Internal server error during sync' });
     }
   });
 
